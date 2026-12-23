@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Link } from '../router.jsx'
 
-// Page dédiée aux statistiques de visite (route /admin/stats).
+// Page dédiée aux statistiques de visite (route /carabia/stats).
 export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,7 +30,7 @@ export default function Stats({ onLogout }) {
           <p className="lede">{visitors.length} visite{visitors.length > 1 ? 's' : ''} enregistrée{visitors.length > 1 ? 's' : ''}</p>
         </div>
         <div className="row">
-          <Link to="/admin" className="btn ghost sm">← Publications</Link>
+          <Link to="/carabia" className="btn ghost sm">← Publications</Link>
           <button className="btn ghost sm" onClick={load}>Rafraîchir</button>
         </div>
       </section>
@@ -47,6 +47,7 @@ export default function Stats({ onLogout }) {
                 <th>Publication</th>
                 <th>Adresse IP</th>
                 <th>Date</th>
+                <th>Heure</th>
               </tr>
             </thead>
             <tbody>
@@ -54,7 +55,8 @@ export default function Stats({ onLogout }) {
                 <tr key={i}>
                   <td>{v.photoToken.slice(0, 8)}…</td>
                   <td>{v.ip}</td>
-                  <td title={new Date(v.timestamp).toLocaleString()}>{new Date(v.timestamp).toLocaleDateString()}</td>
+                  <td title={new Date(v.timestamp).toLocaleString('fr-FR')}>{new Date(v.timestamp).toLocaleDateString('fr-FR')}</td>
+                  <td>{new Date(v.timestamp).toLocaleTimeString('fr-FR')}</td>
                 </tr>
               ))}
             </tbody>

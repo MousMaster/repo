@@ -12,7 +12,7 @@ export default function Admin() {
   if (admin === null) return <main className="empty"><p className="muted">Chargement…</p></main>
   if (!admin) return <Login onDone={() => setAdmin(true)} />
   const logout = () => setAdmin(false)
-  if (path.startsWith('/admin/stats')) return <Stats onLogout={logout} />
+  if (path.startsWith('/carabia/stats')) return <Stats onLogout={logout} />
   return <Dashboard onLogout={logout} />
 }
 
@@ -111,7 +111,7 @@ function Dashboard({ onLogout }) {
           <p className="lede">{photos.length} au total · {pub} publique{pub > 1 ? 's' : ''}</p>
         </div>
         <div className="row">
-          <Link to="/admin/stats" className="btn ghost sm">Statistiques</Link>
+          <Link to="/carabia/stats" className="btn ghost sm">Statistiques</Link>
           <button className="btn ghost sm" onClick={async () => { await api.logout(); onLogout() }}>Déconnexion</button>
         </div>
       </section>

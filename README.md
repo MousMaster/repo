@@ -4,8 +4,8 @@ Petit site React (Vite) + mini serveur Node (Express) avec 3 dépendances au tot
 
 - `/` : la une (dernier article en tête, articles suivants, images)
 - `/articles`, `/images`, `/recherche` : rubriques (une publication avec texte est un article, sans texte une image)
-- `/admin` : envoi (glisser-déposer), renommage, suppression, rédaction, publication / dépublication
-- `/admin`, section « Apparence du site » : nom du site, couleurs, police et arrondis, appliqués à tous les visiteurs
+- Page d’administration : envoi (glisser-déposer), renommage, suppression, rédaction, publication / dépublication
+- Page d’administration, section « Apparence du site » : nom du site, couleurs, police et arrondis, appliqués à tous les visiteurs
 - `/p/<lien>` : page d'un article
 
 Les photos sont **privées par défaut**. Un clic sur « Publier » génère un lien
