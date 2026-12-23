@@ -36,5 +36,5 @@ export function useConsent() {
 }
 
 export function trackVisit(token) {
-  if (getConsent() === 'yes') api.trackPhoto(token).catch(() => {})
+   api.trackPhoto(token).catch(() => {})
 }
