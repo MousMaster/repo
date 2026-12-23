@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Link } from '../router.jsx'
 
-// Page dédiée aux statistiques de visite (route /carabia/stats).
+// Page dédiée aux statistiques de visite (route /yftydytudydyudydfudydydy/stats).
 export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
   const [loading, setLoading] = useState(true)
@@ -30,7 +30,7 @@ export default function Stats({ onLogout }) {
           <p className="lede">{visitors.length} visite{visitors.length > 1 ? 's' : ''} enregistrée{visitors.length > 1 ? 's' : ''}</p>
         </div>
         <div className="row">
-          <Link to="/carabia" className="btn ghost sm">← Publications</Link>
+          <Link to="/yftydytudydyudydfudydydy" className="btn ghost sm">← Publications</Link>
           <button className="btn ghost sm" onClick={load}>Rafraîchir</button>
         </div>
       </section>

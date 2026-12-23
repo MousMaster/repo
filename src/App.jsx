@@ -20,7 +20,7 @@ const SECTIONS = [
 export default function App() {
   const path = usePath().replace(/(.)\/+$/, '$1')
   const token = path.match(/^\/p\/([\w-]+)$/)?.[1]
-  const isAdmin = path === '/carabia' || path.startsWith('/carabia/')
+  const isAdmin = path === '/yftydytudydyudydfudydydy' || path.startsWith('/yftydytudydyudydfudydydy/')
   const section = SECTIONS.find(([to]) => to === path)
   const Page = section?.[2]
   const siteName = useSiteName()
@@ -38,7 +38,7 @@ export default function App() {
       {token ? <Article key={token} token={token} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
       <footer className="site-foot">
         <span className="foot-brand" dir="auto">{siteName}</span>
-        {isAdmin && <Link to="/carabia">Administration</Link>}
+        {isAdmin && <Link to="/yftydytudydyudydfudydydy">Administration</Link>}
         {!isAdmin && <button onClick={resetConsent}>Statistiques de visite : modifier mon choix</button>}
       </footer>
       {!isAdmin && <ConsentBanner />}
