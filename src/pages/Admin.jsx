@@ -67,14 +67,14 @@ function Dashboard({ onLogout }) {
   async function share(p) {
     const r = await api.share(p.id)
     update(r)
-    copy(r.shareToken)
+    copy(r.shareToken, 'Publié')
   }
-  async function unshare(p) { update(await api.unshare(p.id)); notify('Lien révoqué — la photo est privée') }
+  async function unshare(p) { update(await api.unshare(p.id)); notify('Publication retirée du site') }
   async function remove(p) {
     if (!confirm(`Supprimer « ${p.title} » définitivement ?`)) return
     await api.remove(p.id)
     setPhotos((list) => list.filter((x) => x.id !== p.id))
-    notify('Photo supprimée')
+    notify('Publication supprimée')
   }
   async function rename(p, title) {
     if (title === p.title) return
@@ -85,8 +85,8 @@ function Dashboard({ onLogout }) {
     if (text === p.text) return
     try { update(await api.setText(p.id, text)); notify('Texte enregistré') } catch (e) { notify(e.message) }
   }
-  function copy(t) {
-    navigator.clipboard?.writeText(shareUrl(t)).then(() => notify('Lien public copié'), () => notify('Lien public créé'))
+  function copy(t, done = '') {
+    navigator.clipboard?.writeText(shareUrl(t)).then(() => notify(done ? `${done}, lien copié` : 'Lien copié'), () => notify(done || 'Copie impossible'))
   }
 
   const pub = photos.filter((p) => p.shareToken).length
@@ -101,7 +101,7 @@ function Dashboard({ onLogout }) {
       <section className="admin-head">
         <div>
           <p className="eyebrow">Administration</p>
-          <h1>Vos photos</h1>
+          <h1>Vos publications</h1>
           <p className="lede">{photos.length} au total · {pub} publique{pub > 1 ? 's' : ''}</p>
         </div>
         <button className="btn ghost sm" onClick={async () => { await api.logout(); onLogout() }}>Déconnexion</button>
@@ -111,8 +111,8 @@ function Dashboard({ onLogout }) {
         <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = '' }} />
         <span className="dz-icon">{uploading ? <span className="spinner" /> : '+'}</span>
         <span>
-          <strong>{uploading ? `Envoi de ${uploading} photo${uploading > 1 ? 's' : ''}…` : 'Ajouter des photos'}</strong>
-          <span className="muted">Glissez-déposez ou cliquez · JPG, PNG, WebP, AVIF, GIF · 30 Mo max</span>
+          <strong>{uploading ? `Envoi de ${uploading} photo${uploading > 1 ? 's' : ''}…` : 'Nouvelle publication'}</strong>
+          <span className="muted">Déposez une photo, puis écrivez l’article · JPG, PNG, WebP, AVIF, GIF · 30 Mo max</span>
         </span>
       </button>
 
@@ -148,13 +148,13 @@ function Dashboard({ onLogout }) {
                   </div>
                   <div className="row">
                     <a className="btn ghost sm" href={`/p/${p.shareToken}`} target="_blank" rel="noreferrer">Ouvrir ↗</a>
-                    <button className="btn ghost sm" onClick={() => unshare(p)}>Révoquer</button>
+                    <button className="btn ghost sm" onClick={() => unshare(p)}>Dépublier</button>
                     <button className="btn ghost sm danger" onClick={() => remove(p)}>Supprimer</button>
                   </div>
                 </>
               ) : (
                 <div className="row">
-                  <button className="btn sm" onClick={() => share(p)}>Créer un lien public</button>
+                  <button className="btn sm" onClick={() => share(p)}>Publier</button>
                   <button className="btn ghost sm danger" onClick={() => remove(p)}>Supprimer</button>
                 </div>
               )}
@@ -208,7 +208,7 @@ function VisitorsTable({ admin }) {
       <table>
         <thead>
           <tr>
-            <th>Photo</th>
+            <th>Publication</th>
             <th>Adresse IP</th>
             <th>Date</th>
           </tr>

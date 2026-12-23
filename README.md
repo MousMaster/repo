@@ -1,14 +1,15 @@
-# Lumière — galerie photo
+# Lumière — site d'actualité
 
 Petit site React (Vite) + mini serveur Node (Express) avec 3 dépendances au total côté exécution.
 
-- `/` : galerie des photos publiques (mosaïque + visionneuse plein écran, flèches du clavier)
-- `/admin` : envoi (glisser-déposer), renommage, suppression, création / révocation des liens publics
-- `/p/<lien>` : page publique d'une photo
+- `/` : la une (dernier article en tête, articles suivants, images)
+- `/articles`, `/images`, `/recherche` : rubriques (une publication avec texte est un article, sans texte une image)
+- `/admin` : envoi (glisser-déposer), renommage, suppression, rédaction, publication / dépublication
+- `/p/<lien>` : page d'un article
 
-Les photos sont **privées par défaut**. Un clic sur « Créer un lien public » génère un lien
-aléatoire (copié dans le presse-papiers) : la photo devient visible via ce lien et dans la galerie.
-« Révoquer » la rend à nouveau privée (l'ancien lien cesse de fonctionner).
+Les photos sont **privées par défaut**. Un clic sur « Publier » génère un lien
+aléatoire (copié dans le presse-papiers) : la photo devient visible via ce lien et sur le site.
+« Dépublier » la rend à nouveau privée (l'ancien lien cesse de fonctionner).
 
 ## Lancer
 

@@ -1,39 +1,73 @@
+import { useEffect } from 'react'
 import { usePath, Link } from './router.jsx'
-import Gallery from './pages/Gallery.jsx'
+import Home from './pages/Home.jsx'
+import Articles from './pages/Articles.jsx'
+import Images from './pages/Images.jsx'
+import Search from './pages/Search.jsx'
+import Article from './pages/Article.jsx'
 import Admin from './pages/Admin.jsx'
-import Shared from './pages/Shared.jsx'
 import ConsentBanner from './ConsentBanner.jsx'
+import { resetConsent } from './consent.js'
+
+const SECTIONS = [
+  ['/', 'À la une', Home],
+  ['/articles', 'Articles', Articles],
+  ['/images', 'En images', Images],
+  ['/recherche', 'Recherche', Search],
+]
 
 export default function App() {
-  const path = usePath()
-  const shared = path.match(/^\/p\/([\w-]+)\/?$/)
-  const isAdmin = path.startsWith('/admin')
+  const path = usePath().replace(/(.)\/+$/, '$1')
+  const token = path.match(/^\/p\/([\w-]+)$/)?.[1]
+  const isAdmin = path === '/admin' || path.startsWith('/admin/')
+  const section = SECTIONS.find(([to]) => to === path)
+  const Page = section?.[2]
 
-  if (shared) return <><Shared token={shared[1]} /><ConsentBanner /></>
+  // La page d'article définit elle-même son titre, une fois l'article chargé.
+  useEffect(() => {
+    if (token) return
+    const name = isAdmin ? 'Administration' : section?.[1] || 'Page introuvable'
+    document.title = `${name} — Lumière`
+  }, [path])
 
   return (
     <div className="shell">
+      <Masthead path={path} />
+      {token ? <Article key={token} token={token} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
+      <footer className="site-foot">
+        <span className="foot-brand">Lumière</span>
+        <Link to="/admin">Administration</Link>
+        {!isAdmin && <button onClick={resetConsent}>Statistiques de visite : modifier mon choix</button>}
+      </footer>
       {!isAdmin && <ConsentBanner />}
-      <header className="topbar">
-        <Link to="/" className="brand">
-          <span className="brand-mark" aria-hidden />
-          Lumière
-        </Link>
-        <nav>
-          <Link to="/" className={path === '/' ? 'active' : ''}>Galerie</Link>
-          <Link to="/admin" className={path.startsWith('/admin') ? 'active' : ''}>Admin</Link>
-        </nav>
-      </header>
-      {path.startsWith('/admin') ? <Admin /> : path === '/' ? <Gallery /> : <NotFound />}
     </div>
+  )
+}
+
+function Masthead({ path }) {
+  const today = new Date()
+  return (
+    <header className="masthead">
+      <div className="mast-top">
+        <Link to="/" className="brand">Lumière</Link>
+        <time dateTime={today.toISOString().slice(0, 10)}>
+          {today.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        </time>
+      </div>
+      <nav aria-label="Rubriques">
+        {SECTIONS.map(([to, label]) => (
+          <Link key={to} to={to} aria-current={path === to ? 'page' : undefined}>{label}</Link>
+        ))}
+      </nav>
+    </header>
   )
 }
 
 function NotFound() {
   return (
     <main className="empty">
-      <h2>Page introuvable</h2>
-      <Link to="/" className="btn">Retour à la galerie</Link>
+      <h1>Page introuvable</h1>
+      <Link to="/" className="btn">Retour à la une</Link>
     </main>
   )
 }

@@ -10,16 +10,23 @@ export function isArabic(title = '', text = '') {
 
 export const LABELS = {
   fr: {
-    locale: 'fr-FR', all: 'Toutes les photos', back: 'Retour à la galerie', download: 'Télécharger la photo',
+    locale: 'fr-FR', back: 'Retour à la une', download: 'Télécharger la photo', copy: 'Copier le lien', copied: 'Lien copié',
     read: (n) => `${n} min de lecture`,
   },
   ar: {
-    locale: 'ar-u-nu-latn', all: 'كل الصور', back: 'العودة إلى المعرض', download: 'تنزيل الصورة',
+    locale: 'ar-u-nu-latn', back: 'العودة إلى الصفحة الرئيسية', download: 'تنزيل الصورة', copy: 'نسخ الرابط', copied: 'تم نسخ الرابط',
     read: (n) => `مدة القراءة: ${n} د`,
   },
 }
 
 export const readingMinutes = (text) => Math.max(1, Math.round(text.trim().split(/\s+/).length / 200))
+
+// Premier paragraphe de l'article, pour les aperçus (à défaut, le texte sans ses marqueurs).
+export function excerpt(text) {
+  const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
+  const first = blocks.find((b) => !/^(##|>|[-•])\s*/.test(b)) || blocks[0] || ''
+  return first.replace(/^(##|>|[-•])\s*/gm, '')
+}
 
 // Blocs séparés par une ligne vide. « ## » = intertitre, « > » = citation, « - » = liste.
 export function ArticleText({ text }) {

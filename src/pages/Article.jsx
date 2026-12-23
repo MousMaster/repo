@@ -1,0 +1,70 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, shareUrl } from '../api.js'
+import { Link } from '../router.jsx'
+import { trackVisit, useConsent } from '../consent.js'
+import { ArticleText, LABELS, isArabic } from '../article.jsx'
+import { Meta, Story, usePublications } from '../publications.jsx'
+
+export default function Article({ token }) {
+  const [item, setItem] = useState(null)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [consent] = useConsent()
+  const { articles } = usePublications()
+  const tracked = useRef(false)
+
+  useEffect(() => {
+    let current = true
+    api.shared(token)
+      .then((p) => { if (current) { setItem(p); document.title = `${p.title} — Lumière` } })
+      .catch((e) => { if (current) { setError(e.message); document.title = 'Article indisponible — Lumière' } })
+    return () => { current = false }
+  }, [token])
+
+  // Une visite par article affiché, uniquement après accord.
+  useEffect(() => {
+if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
+    tracked.current = true
+    trackVisit(token)
+  }, [consent, item, token])
+
+  if (error) {
+    return (
+      <main className="empty">
+        <h1>Article indisponible</h1>
+        <p>{error}</p>
+        <Link to="/" className="btn">Retour à la une</Link>
+      </main>
+    )
+  }
+  if (!item) return <main className="empty"><p>Chargement…</p></main>
+
+  const lang = isArabic(item.title, item.text) ? 'ar' : 'fr'
+  const t = LABELS[lang]
+  const more = articles.filter((p) => p.token !== token).slice(0, 3)
+  const copy = () => navigator.clipboard?.writeText(shareUrl(token)).then(() => setCopied(true), () => {})
+
+  return (
+    <main>
+      <article className="post" lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+        <header className="post-head">
+          <h1>{item.title}</h1>
+          <Meta item={item} />
+        </header>
+        <div className="post-photo"><img src={item.src} alt={item.title} /></div>
+        {item.text && <div className="post-text"><ArticleText text={item.text} /></div>}
+        <footer className="post-foot">
+          <Link to="/" className="btn ghost sm">{t.back}</Link>
+          {navigator.clipboard && <button className="btn ghost sm" onClick={copy}>{copied ? t.copied : t.copy}</button>}
+          <a href={item.src} download className="btn ghost sm">{t.download}</a>
+        </footer>
+      </article>
+      {more.length > 0 && (
+        <section>
+          <div className="section-head"><h2 className="section-title">À lire aussi</h2></div>
+          <div className="story-grid">{more.map((p) => <Story key={p.token} item={p} />)}</div>
+        </section>
+      )}
+    </main>
+  )
+}
