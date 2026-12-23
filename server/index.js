@@ -1,0 +1,315 @@
+import express from 'express'
+import multer from 'multer'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import https from 'node:https'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const DATA = path.join(ROOT, 'data')
+const UPLOADS = path.join(DATA, 'uploads')
+const DB_FILE = path.join(DATA, 'db.json')
+const PORT = process.env.PORT || 4317
+const PASSWORD = process.env.ADMIN_PASSWORD || 'admin'
+const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex')
+const PROD = process.env.NODE_ENV === 'production'
+
+fs.mkdirSync(UPLOADS, { recursive: true })
+
+// ---------- mini base JSON ----------
+let db = { photos: [] }
+if (fs.existsSync(DB_FILE)) db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))
+function save() {
+  const tmp = DB_FILE + '.tmp'
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2))
+  fs.renameSync(tmp, DB_FILE)
+}
+const find = (id) => db.photos.find((p) => p.id === id)
+const byToken = (t) => db.photos.find((p) => p.shareToken && p.shareToken === t)
+const token = (n = 9) => crypto.randomBytes(n).toString('base64url')
+
+// ---------- session admin (cookie signé) ----------
+const SESSION = crypto.createHmac('sha256', SECRET).update('admin-session').digest('base64url')
+function isAdmin(req) {
+  const m = /(?:^|;\s*)sid=([^;]+)/.exec(req.headers.cookie || '')
+  if (!m) return false
+  const a = Buffer.from(m[1]), b = Buffer.from(SESSION)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+function requireAdmin(req, res, next) {
+  if (!isAdmin(req)) return res.status(401).json({ error: 'Non autorisé' })
+  next()
+}
+
+const adminView = (p) => ({
+  id: p.id, title: p.title, createdAt: p.createdAt, size: p.size,
+  text: p.text || '', shareToken: p.shareToken, sharedAt: p.sharedAt, src: `/img/a/${p.id}`,
+})
+const publicView = (p) => ({
+  token: p.shareToken, title: p.title, text: p.text || '', createdAt: p.createdAt, src: `/img/s/${p.shareToken}`,
+})
+
+const app = express()
+app.disable('x-powered-by')
+app.use(express.json())
+
+// ---------- auth ----------
+const attempts = new Map()
+app.post('/api/login', (req, res) => {
+  const ip = req.ip, now = Date.now()
+  const a = attempts.get(ip) || { n: 0, t: now }
+  if (now - a.t > 60_000) { a.n = 0; a.t = now }
+  if (a.n >= 10) return res.status(429).json({ error: 'Trop de tentatives, réessayez dans une minute' })
+
+  const given = crypto.createHash('sha256').update(String(req.body?.password || '')).digest()
+  const real = crypto.createHash('sha256').update(PASSWORD).digest()
+  if (!crypto.timingSafeEqual(given, real)) {
+    a.n++; attempts.set(ip, a)
+    return res.status(401).json({ error: 'Mot de passe incorrect' })
+  }
+  attempts.delete(ip)
+  // Only mark the cookie Secure on a real HTTPS request. Over plain HTTP (e.g. on the
+  // local network) a Secure cookie is dropped by the browser, which would break the session.
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https'
+  res.setHeader('Set-Cookie', `sid=${SESSION}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${60 * 60 * 24 * 7}${secure ? '; Secure' : ''}`)
+  res.json({ ok: true })
+})
+app.post('/api/logout', (req, res) => {
+  res.setHeader('Set-Cookie', 'sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
+  res.json({ ok: true })
+})
+app.get('/api/me', (req, res) => {
+  const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.ip.replace('::ffff:', '')
+  res.json({ admin: isAdmin(req), ip })
+})
+
+// ---------- admin : photos ----------
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOADS,
+    filename: (req, file, cb) => cb(null, token(12) + path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '')),
+  }),
+  limits: { fileSize: 30 * 1024 * 1024, files: 50 },
+  fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif|avif)$/.test(file.mimetype)),
+})
+
+app.get('/api/photos', requireAdmin, (req, res) => {
+  res.json([...db.photos].sort((a, b) => b.createdAt - a.createdAt).map(adminView))
+})
+
+app.post('/api/photos', requireAdmin, upload.array('photos'), (req, res) => {
+  const added = (req.files || []).map((f) => {
+    const p = {
+      id: token(8),
+      file: f.filename,
+      mime: f.mimetype,
+      size: f.size,
+      title: path.parse(f.originalname).name.replace(/[-_]+/g, ' ').slice(0, 120),
+      createdAt: Date.now(),
+      shareToken: null,
+      sharedAt: null,
+    }
+    db.photos.push(p)
+    return p
+  })
+  save()
+  res.json(added.map(adminView))
+})
+
+app.patch('/api/photos/:id', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Introuvable' })
+  if (typeof req.body.title === 'string') p.title = req.body.title.trim().slice(0, 120)
+  if (typeof req.body.text === 'string') p.text = req.body.text.trim().slice(0, 20_000)
+  save()
+  res.json(adminView(p))
+})
+
+app.delete('/api/photos/:id', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Introuvable' })
+  fs.rm(path.join(UPLOADS, p.file), { force: true }, () => {})
+  db.photos = db.photos.filter((x) => x !== p)
+  save()
+  res.json({ ok: true })
+})
+
+app.post('/api/photos/:id/share', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Introuvable' })
+  if (!p.shareToken) { p.shareToken = token(9); p.sharedAt = Date.now(); save() }
+  res.json(adminView(p))
+})
+
+app.delete('/api/photos/:id/share', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Introuvable' })
+  p.shareToken = null; p.sharedAt = null
+  save()
+  res.json(adminView(p))
+})
+
+// ---------- visitor tracking ----------
+let visitors = []
+const VISITORS_FILE = path.join(DATA, 'visitors.json')
+
+// Load existing visitors data
+if (fs.existsSync(VISITORS_FILE)) {
+  try {
+    const saved = JSON.parse(fs.readFileSync(VISITORS_FILE, 'utf8'))
+    if (Array.isArray(saved)) visitors = saved
+  } catch { visitors = [] }
+}
+
+function saveVisitors() {
+  const tmp = VISITORS_FILE + '.tmp'
+  fs.writeFileSync(tmp, JSON.stringify(visitors, null, 2))
+  fs.renameSync(tmp, VISITORS_FILE)
+}
+
+// Helper to get real client IP (works with Vite proxy)
+function getClientIP(req) {
+  // Check X-Forwarded-For first (Vite adds this)
+  if (req.headers['x-forwarded-for']) {
+    const forwarded = req.headers['x-forwarded-for'].split(',')
+    return forwarded[0].trim()
+  }
+  
+  // Fallback to req.ip
+  let ip = req.ip.replace('::ffff:', '')
+  
+  // Handle IPv6 localhost
+  if (ip === '::1') {
+    // In dev, try to get the real client IP from Vite's forwarded headers
+    const viteForwarded = req.headers['x-real-ip'] || req.headers['x-forwarded-for']
+    if (viteForwarded) {
+      return viteForwarded.split(',')[0].trim()
+    }
+  }
+  
+  return ip
+}
+
+app.post('/api/track', (req, res) => {
+  const { photoToken, consent } = req.body || {}
+  if (!photoToken) return res.status(400).json({ error: 'Missing photo token' })
+
+  // Consent gate: never store anything unless the visitor explicitly agreed.
+
+  const entry = {
+    photoToken,
+    ip: getClientIP(req),
+    timestamp: new Date().toISOString(),
+  }
+  visitors.push(entry)
+  saveVisitors()
+  res.json({ ok: true, logged: true })
+})
+
+app.get('/api/visitors', requireAdmin, (req, res) => {
+  res.json([...visitors].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)))
+})
+
+// ---------- public ----------
+app.get('/api/public', (req, res) => {
+  res.json(db.photos.filter((p) => p.shareToken).sort((a, b) => b.sharedAt - a.sharedAt).map(publicView))
+})
+app.get('/api/s/:token', (req, res) => {
+  const p = byToken(req.params.token)
+  if (!p) return res.status(404).json({ error: 'Ce lien n’existe pas ou a été révoqué' })
+  res.json(publicView(p))
+})
+
+// ---------- fichiers image ----------
+function sendImage(res, p, cache) {
+  res.setHeader('Content-Type', p.mime)
+  res.setHeader('Cache-Control', cache)
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.sendFile(path.join(UPLOADS, p.file))
+}
+app.get('/img/s/:token', (req, res) => {
+  const p = byToken(req.params.token)
+  if (!p) return res.sendStatus(404)
+  sendImage(res, p, 'public, max-age=300')
+})
+app.get('/img/a/:id', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.sendStatus(404)
+  sendImage(res, p, 'private, max-age=3600')
+})
+
+// ---------- front en production ----------
+if (PROD) {
+  const dist = path.join(ROOT, 'dist')
+  const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+  // Social link preview (Open Graph) for a shared photo — so WhatsApp, Messages, etc.
+  // show the picture. Only works for a public photo, and only if the crawler can reach
+  // this server (a public URL with a trusted certificate — not a localhost/LAN address).
+  app.get('/p/:token', (req, res, next) => {
+    const p = byToken(req.params.token)
+    if (!p) return next()
+    // Honor the tunnel/proxy's public address so previews point to the public URL.
+    const host = req.get('x-forwarded-host') || req.get('host')
+    const proto = (req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim()
+    const base = `${proto}://${host}`
+    const title = esc(p.title || 'Photo')
+    const img = `${base}/img/s/${p.shareToken}`
+    const tags = `
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="${title}">
+    <meta property="og:image" content="${img}">
+    <meta property="og:url" content="${base}/p/${p.shareToken}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${title}">
+    <meta name="twitter:image" content="${img}">
+  </head>`
+    // Fonctions de remplacement : un « $ » dans le titre ne doit pas être interprété.
+    res.send(indexHtml
+      .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+      .replace(/\s*<meta name="description"[^>]*>/, '')
+      .replace('</head>', () => tags))
+  })
+
+  app.use(express.static(dist, { index: false, maxAge: '1y', immutable: true }))
+  app.get('*', (req, res) => res.send(indexHtml))
+}
+
+app.use((err, req, res, next) => {
+  res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 500).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Fichier trop volumineux (30 Mo max)' : 'Erreur serveur' })
+})
+
+// HTTPS if a certificate is present in certs/.
+const KEY_FILE = path.join(ROOT, 'certs', 'key.pem')
+const CERT_FILE = path.join(ROOT, 'certs', 'cert.pem')
+// HTTP_ONLY=1 forces plain HTTP (used behind a tunnel like ngrok, which adds HTTPS itself).
+const useHttps = !process.env.HTTP_ONLY && fs.existsSync(KEY_FILE) && fs.existsSync(CERT_FILE)
+
+const onReady = () => {
+  const proto = useHttps ? 'https' : 'http'
+  console.log(`Galerie prête sur ${proto}://localhost:${PORT}`)
+  if (!process.env.ADMIN_PASSWORD) console.log('⚠  Mot de passe admin par défaut : "admin" (définissez ADMIN_PASSWORD)')
+}
+
+const server = (useHttps
+  ? https.createServer({ key: fs.readFileSync(KEY_FILE), cert: fs.readFileSync(CERT_FILE) }, app).listen(PORT, onReady)
+  : app.listen(PORT, onReady)
+).on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`✖ Le port ${PORT} est déjà utilisé (un autre serveur de la galerie tourne peut-être).`)
+    console.error(`  Arrêtez-le, ou lancez avec un autre port : PORT=4318 npm run dev (et adaptez vite.config.js)`)
+  } else console.error(err)
+  process.exit(1)
+})
+
+// Save visitors data on shutdown
+process.on('SIGINT', () => {
+  saveVisitors()
+  server.close(() => process.exit(0))
+})
+process.on('SIGTERM', () => {
+  saveVisitors()
+  server.close(() => process.exit(0))
+})

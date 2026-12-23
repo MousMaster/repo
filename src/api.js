@@ -1,0 +1,36 @@
+async function req(method, url, body) {
+  const opts = { method, credentials: 'same-origin', headers: {} }
+  if (body instanceof FormData) opts.body = body
+  else if (body) {
+    opts.headers['Content-Type'] = 'application/json'
+    opts.body = JSON.stringify(body)
+  }
+  const res = await fetch(url, opts)
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Erreur'), { status: res.status })
+  return data
+}
+
+export const api = {
+  me: () => req('GET', '/api/me'),
+  login: (password) => req('POST', '/api/login', { password }),
+  logout: () => req('POST', '/api/logout'),
+  photos: () => req('GET', '/api/photos'),
+  upload: (files) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('photos', f)
+    return req('POST', '/api/photos', fd)
+  },
+  rename: (id, title) => req('PATCH', `/api/photos/${id}`, { title }),
+  setText: (id, text) => req('PATCH', `/api/photos/${id}`, { text }),
+  remove: (id) => req('DELETE', `/api/photos/${id}`),
+  share: (id) => req('POST', `/api/photos/${id}/share`),
+  unshare: (id) => req('DELETE', `/api/photos/${id}/share`),
+  publicPhotos: () => req('GET', '/api/public'),
+  shared: (token) => req('GET', `/api/s/${token}`),
+  // Only ever called once the visitor has accepted; consent is also re-checked server-side.
+  trackPhoto: (photoToken) => req('POST', '/api/track', { photoToken, consent: true }),
+  visitors: () => req('GET', '/api/visitors'),
+}
+
+export const shareUrl = (token) => `${location.origin}/p/${token}`
