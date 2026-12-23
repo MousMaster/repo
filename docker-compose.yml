@@ -1,0 +1,19 @@
+services:
+  lumiere:
+    build: .
+    restart: unless-stopped
+    # Port interne uniquement : Traefik (Dokploy) reçoit le trafic et gère le HTTPS.
+    expose:
+      - "4317"
+    environment:
+      HTTP_ONLY: "1"
+      PORT: "4317"
+      # À définir dans l'onglet Environment de Dokploy.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD est obligatoire}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET est obligatoire}
+    volumes:
+      # Les photos, db.json et visitors.json persistent entre les déploiements.
+      - lumiere-data:/app/data
+
+volumes:
+  lumiere-data:

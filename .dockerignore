@@ -1,0 +1,16 @@
+node_modules
+dist
+data
+certs
+.env
+.session_secret
+.git
+.gitignore
+Dockerfile
+docker-compose.yml
+.dockerignore
+*.md
+test_*.js
+test_*.cjs
+test_*.mjs
+simulate_external_visit.js
