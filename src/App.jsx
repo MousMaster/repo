@@ -8,6 +8,7 @@ import Article from './pages/Article.jsx'
 import Admin from './pages/Admin.jsx'
 import ConsentBanner from './ConsentBanner.jsx'
 import { resetConsent } from './consent.js'
+import { useSiteName } from './site.js'
 
 const SECTIONS = [
   ['/', 'À la une', Home],
@@ -22,20 +23,21 @@ export default function App() {
   const isAdmin = path === '/admin' || path.startsWith('/admin/')
   const section = SECTIONS.find(([to]) => to === path)
   const Page = section?.[2]
+  const siteName = useSiteName()
 
   // La page d'article définit elle-même son titre, une fois l'article chargé.
   useEffect(() => {
     if (token) return
     const name = isAdmin ? 'Administration' : section?.[1] || 'Page introuvable'
-    document.title = `${name} — Lumière`
-  }, [path])
+    document.title = `${name} — ${siteName}`
+  }, [path, siteName])
 
   return (
     <div className="shell">
-      <Masthead path={path} />
+      <Masthead path={path} siteName={siteName} />
       {token ? <Article key={token} token={token} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
       <footer className="site-foot">
-        <span className="foot-brand">Lumière</span>
+        <span className="foot-brand" dir="auto">{siteName}</span>
         <Link to="/admin">Administration</Link>
         {!isAdmin && <button onClick={resetConsent}>Statistiques de visite : modifier mon choix</button>}
       </footer>
@@ -44,12 +46,12 @@ export default function App() {
   )
 }
 
-function Masthead({ path }) {
+function Masthead({ path, siteName }) {
   const today = new Date()
   return (
     <header className="masthead">
       <div className="mast-top">
-        <Link to="/" className="brand">Lumière</Link>
+        <Link to="/" className="brand" dir="auto">{siteName}</Link>
         <time dateTime={today.toISOString().slice(0, 10)}>
           {today.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </time>

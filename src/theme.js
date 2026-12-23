@@ -1,0 +1,56 @@
+// Nom et thème du site, réglables depuis l'administration. Partagé par le navigateur et le serveur.
+
+export const FONTS = {
+  classique: ['Classique (Charter)', "Charter, 'Bitstream Charter', 'Iowan Old Style', Cambria, Georgia, serif"],
+  moderne: ['Moderne (sans empattement)', "ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"],
+  arrondie: ['Arrondie', "ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif"],
+}
+
+export const NAME_MAX = 40
+export const DEFAULT_THEME = { name: 'Lumière', accent: '#ffd21f', bg: '#ffffff', text: '#14171a', font: 'classique', radius: 4 }
+
+const HEX = /^#[0-9a-f]{6}$/i
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+// Mélange : « amount » de la couleur a dans la couleur b.
+const mix = (a, b, amount) => {
+  const [x, y] = [rgb(a), rgb(b)]
+  return '#' + x.map((v, i) => Math.round(v * amount + y[i] * (1 - amount)).toString(16).padStart(2, '0')).join('')
+}
+const luminance = (hex) => {
+  const [r, g, b] = rgb(hex).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+export const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+export const isReadable = (theme) => contrast(theme.text, theme.bg) >= 4.5
+
+// Renvoie un thème sûr, ou null si une valeur est invalide (elles finissent dans une feuille de style).
+export function parseTheme(input) {
+  const t = { ...DEFAULT_THEME, ...input }
+  const name = typeof t.name === 'string' ? t.name.trim() : ''
+  const valid = name && name.length <= NAME_MAX && [t.accent, t.bg, t.text].every((c) => typeof c === 'string' && HEX.test(c))
+    && Object.hasOwn(FONTS, t.font) && Number.isInteger(t.radius) && t.radius >= 0 && t.radius <= 24
+  return valid ? { name, accent: t.accent, bg: t.bg, text: t.text, font: t.font, radius: t.radius } : null
+}
+
+export function themeVars(t) {
+  const dark = luminance(t.bg) < 0.18
+  return {
+    '--accent': t.accent,
+    '--bg': t.bg,
+    '--text': t.text,
+    '--bg-2': mix(t.text, t.bg, 0.06),
+    '--line': mix(t.text, t.bg, 0.18),
+    '--muted': mix(t.text, t.bg, 0.75),
+    '--danger': dark ? '#ff8a80' : '#b3261e',
+    '--ok': dark ? '#7ddc9a' : '#1c7a3e',
+    '--serif': FONTS[t.font][1],
+    '--radius': `${t.radius}px`,
+    'color-scheme': dark ? 'dark' : 'light',
+  }
+}
+
+// « html:root » l'emporte sur le « :root » de styles.css, quel que soit l'ordre de chargement.
+export const themeCss = (t) => `html:root{${Object.entries(themeVars(t)).map(([k, v]) => `${k}:${v}`).join(';')}}`

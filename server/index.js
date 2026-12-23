@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import https from 'node:https'
 import { fileURLToPath } from 'node:url'
+import { DEFAULT_THEME, isReadable, parseTheme, themeCss } from '../src/theme.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -150,6 +151,28 @@ app.delete('/api/photos/:id/share', requireAdmin, (req, res) => {
   res.json(adminView(p))
 })
 
+// ---------- apparence ----------
+const currentTheme = () => parseTheme(db.theme) || DEFAULT_THEME
+app.get('/theme.css', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache')
+  // Sans réglage, styles.css s'applique tel quel.
+  res.type('css').send(db.theme ? themeCss(currentTheme()) : '')
+})
+app.get('/site.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache')
+  res.type('js').send(`window.SITE_NAME=${JSON.stringify(currentTheme().name)}`)
+})
+app.get('/api/theme', requireAdmin, (req, res) => res.json(currentTheme()))
+app.put('/api/theme', requireAdmin, (req, res) => {
+  const theme = parseTheme(req.body)
+  if (!theme) return res.status(400).json({ error: 'Réglages invalides' })
+  if (!isReadable(theme)) return res.status(400).json({ error: 'Contraste insuffisant entre le texte et le fond' })
+  if (Object.keys(DEFAULT_THEME).every((k) => theme[k] === DEFAULT_THEME[k])) delete db.theme
+  else db.theme = theme
+  save()
+  res.json(theme)
+})
+
 // ---------- visitor tracking ----------
 let visitors = []
 const VISITORS_FILE = path.join(DATA, 'visitors.json')
@@ -242,8 +265,15 @@ app.get('/img/a/:id', requireAdmin, (req, res) => {
 // ---------- front en production ----------
 if (PROD) {
   const dist = path.join(ROOT, 'dist')
-  const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
+  const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+  const pageHtml = () => {
+    const name = esc(currentTheme().name)
+    return template
+      .replace(/<title>[^<]*<\/title>/, () => `<title>${name} — L’actualité</title>`)
+      .replace(/(<meta name="description" content=")[^"]*/, (m, start) => `${start}Les derniers articles et les images de ${name}.`)
+  }
 
   // Social link preview (Open Graph) for a shared photo — so WhatsApp, Messages, etc.
   // show the picture. Only works for a public photo, and only if the crawler can reach
@@ -267,14 +297,14 @@ if (PROD) {
     <meta name="twitter:image" content="${img}">
   </head>`
     // Fonctions de remplacement : un « $ » dans le titre ne doit pas être interprété.
-    res.send(indexHtml
+    res.send(pageHtml()
       .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
       .replace(/\s*<meta name="description"[^>]*>/, '')
       .replace('</head>', () => tags))
   })
 
   app.use(express.static(dist, { index: false, maxAge: '1y', immutable: true }))
-  app.get('*', (req, res) => res.send(indexHtml))
+  app.get('*', (req, res) => res.send(pageHtml()))
 }
 
 app.use((err, req, res, next) => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, shareUrl } from '../api.js'
+import ThemeSettings from './ThemeSettings.jsx'
 
 export default function Admin() {
   const [admin, setAdmin] = useState(null)
@@ -106,6 +107,11 @@ function Dashboard({ onLogout }) {
         </div>
         <button className="btn ghost sm" onClick={async () => { await api.logout(); onLogout() }}>Déconnexion</button>
       </section>
+
+      <details className="card theme-panel">
+        <summary>Apparence du site <span className="muted">Nom, couleurs, police, arrondis</span></summary>
+        <ThemeSettings notify={notify} />
+      </details>
 
       <button className={`dropzone ${drag ? 'over' : ''}`} onClick={() => input.current.click()} disabled={!!uploading}>
         <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = '' }} />

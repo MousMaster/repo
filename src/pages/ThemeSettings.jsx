@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api.js'
+import { setSiteName } from '../site.js'
+import { DEFAULT_THEME, FONTS, NAME_MAX, isReadable, themeVars } from '../theme.js'
+
+const COLORS = [['accent', 'Couleur d’accent'], ['bg', 'Fond'], ['text', 'Texte']]
+const same = (a, b) => Object.keys(DEFAULT_THEME).every((k) => a[k] === b[k])
+
+export default function ThemeSettings({ notify }) {
+  const [saved, setSaved] = useState(null)
+  const [theme, setTheme] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.theme().then((t) => { setSaved(t); setTheme(t) }).catch((e) => setError(e.message))
+  }, [])
+
+  const savedName = useRef()
+  useEffect(() => {
+    if (!theme) return
+    savedName.current = saved.name
+    setSiteName(theme.name.trim() || saved.name)
+  }, [theme, saved])
+  // En quittant la page sans enregistrer, le nom enregistré revient.
+  useEffect(() => () => { if (savedName.current) setSiteName(savedName.current) }, [])
+
+  // Aperçu immédiat, visible seulement ici tant que rien n'est enregistré.
+  useEffect(() => {
+    if (!theme || !saved || same(theme, saved)) return
+    const { style } = document.documentElement
+    const vars = Object.entries(themeVars(theme))
+    vars.forEach(([k, v]) => style.setProperty(k, v))
+    return () => vars.forEach(([k]) => style.removeProperty(k))
+  }, [theme, saved])
+
+  if (!theme) return <p className={`theme-form ${error ? 'error' : 'muted'}`}>{error || 'Chargement…'}</p>
+
+  const set = (key, value) => setTheme((t) => ({ ...t, [key]: value }))
+  const readable = isReadable(theme)
+
+  async function save(e) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try {
+      const t = await api.saveTheme(theme)
+      await reloadThemeCss()
+      setSaved(t); setTheme(t)
+      notify('Réglages enregistrés')
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <form className="theme-form" onSubmit={save}>
+      <label className="field"><span>Nom du site</span>
+        <input className="title-input" dir="auto" required maxLength={NAME_MAX} value={theme.name} onChange={(e) => set('name', e.target.value)} />
+      </label>
+      <div className="theme-fields">
+        {COLORS.map(([key, label]) => (
+          <label key={key} className="field"><span>{label}</span>
+            <input type="color" value={theme[key]} onChange={(e) => set(key, e.target.value)} />
+          </label>
+        ))}
+        <label className="field"><span>Police des titres et des articles</span>
+          <select value={theme.font} onChange={(e) => set('font', e.target.value)}>
+            {Object.entries(FONTS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>Arrondi des boutons : {theme.radius} px</span>
+          <input type="range" min="0" max="24" value={theme.radius} onChange={(e) => set('radius', Number(e.target.value))} />
+        </label>
+      </div>
+      {!readable && <p className="error">Le texte et le fond sont trop proches pour être lisibles. Choisissez des couleurs plus contrastées.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="row">
+        <button className="btn sm" disabled={busy || !readable || !theme.name.trim() || same(theme, saved)}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <button type="button" className="btn ghost sm" disabled={busy || same(theme, saved)} onClick={() => setTheme(saved)}>Annuler</button>
+        <button type="button" className="btn ghost sm" disabled={busy || same(theme, DEFAULT_THEME)} onClick={() => setTheme(DEFAULT_THEME)}>Réglages d’origine</button>
+      </div>
+    </form>
+  )
+}
+
+// Remplace la feuille du thème une fois la nouvelle chargée, pour éviter un clignotement.
+function reloadThemeCss() {
+  return new Promise((resolve) => {
+    const old = document.querySelector('link[href^="/theme.css"]')
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/theme.css?v=${Date.now()}` })
+    link.onload = link.onerror = () => { old?.remove(); resolve() }
+    document.head.append(link)
+  })
+}

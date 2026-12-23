@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, shareUrl } from '../api.js'
 import { Link } from '../router.jsx'
 import { trackVisit, useConsent } from '../consent.js'
+import { getSiteName } from '../site.js'
 import { ArticleText, LABELS, isArabic } from '../article.jsx'
 import { Meta, Story, usePublications } from '../publications.jsx'
 
@@ -16,8 +17,8 @@ export default function Article({ token }) {
   useEffect(() => {
     let current = true
     api.shared(token)
-      .then((p) => { if (current) { setItem(p); document.title = `${p.title} — Lumière` } })
-      .catch((e) => { if (current) { setError(e.message); document.title = 'Article indisponible — Lumière' } })
+      .then((p) => { if (current) { setItem(p); document.title = `${p.title} — ${getSiteName()}` } })
+      .catch((e) => { if (current) { setError(e.message); document.title = `Article indisponible — ${getSiteName()}` } })
     return () => { current = false }
   }, [token])
 

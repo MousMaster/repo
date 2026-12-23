@@ -13,6 +13,8 @@ export default defineConfig({
     proxy: {
       '/api': { target, secure: false },
       '/img': { target, secure: false },
+      '/site.js': { target, secure: false },
+      '/theme.css': { target, secure: false },
     },
   },
 })
