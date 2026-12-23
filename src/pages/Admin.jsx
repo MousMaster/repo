@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, shareUrl } from '../api.js'
+import { Link, usePath } from '../router.jsx'
 import ThemeSettings from './ThemeSettings.jsx'
+import Stats from './Stats.jsx'
 
 export default function Admin() {
   const [admin, setAdmin] = useState(null)
+  const path = usePath()
   useEffect(() => { api.me().then((r) => setAdmin(r.admin)).catch(() => setAdmin(false)) }, [])
 
   if (admin === null) return <main className="empty"><p className="muted">Chargement…</p></main>
   if (!admin) return <Login onDone={() => setAdmin(true)} />
-  return <Dashboard onLogout={() => setAdmin(false)} />
+  const logout = () => setAdmin(false)
+  if (path.startsWith('/admin/stats')) return <Stats onLogout={logout} />
+  return <Dashboard onLogout={logout} />
 }
 
 function Login({ onDone }) {
@@ -105,7 +110,10 @@ function Dashboard({ onLogout }) {
           <h1>Vos publications</h1>
           <p className="lede">{photos.length} au total · {pub} publique{pub > 1 ? 's' : ''}</p>
         </div>
-        <button className="btn ghost sm" onClick={async () => { await api.logout(); onLogout() }}>Déconnexion</button>
+        <div className="row">
+          <Link to="/admin/stats" className="btn ghost sm">Statistiques</Link>
+          <button className="btn ghost sm" onClick={async () => { await api.logout(); onLogout() }}>Déconnexion</button>
+        </div>
       </section>
 
       <details className="card theme-panel">
@@ -170,65 +178,8 @@ function Dashboard({ onLogout }) {
       </div>
 
       {drag && <div className="drop-overlay"><span>Déposez vos photos</span></div>}
-      
-      <section className="stats-section">
-        <h2>Statistiques des visites</h2>
-        <VisitorsTable admin={true} />
-      </section>
-      
+
       <div className={`toast ${toast ? 'show' : ''}`}>{toast}</div>
     </main>
-  )
-}
-
-function VisitorsTable({ admin }) {
-  const [visitors, setVisitors] = useState([])
-  const [loading, setLoading] = useState(true)
-  
-  const loadVisitors = () => {
-    api.visitors()
-      .then(setVisitors)
-      .catch(() => setVisitors([]))
-      .finally(() => setLoading(false))
-  }
-  
-  useEffect(() => {
-    if (admin) loadVisitors()
-  }, [admin])
-  
-  // Refresh data every 30 seconds
-  useEffect(() => {
-    const interval = setInterval(loadVisitors, 30000)
-    return () => clearInterval(interval)
-  }, [])
-  
-  if (loading && visitors.length === 0) return <p className="muted">Chargement des statistiques…</p>
-  if (!visitors.length) return <p className="muted">Aucune visite enregistrée.</p>
-  
-  return (
-    <div className="stats-table">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-        <span style={{ fontSize: '13px', color: 'var(--muted)' }}>{visitors.length} visite{visitors.length > 1 ? 's' : ''}</span>
-        <button className="btn ghost sm" onClick={loadVisitors}>Rafraîchir</button>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Publication</th>
-            <th>Adresse IP</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {visitors.map((v, i) => (
-            <tr key={i}>
-              <td>{v.photoToken.slice(0, 8)}…</td>
-              <td>{v.ip}</td>
-              <td title={new Date(v.timestamp).toLocaleString()}>{new Date(v.timestamp).toLocaleDateString()}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   )
 }

@@ -175,8 +175,6 @@ h1, h2, h3 { margin: 0; font-family: var(--serif); font-weight: 700; line-height
 .theme-fields :is(input[type=color], select) { border: 1px solid #8a929a; border-radius: var(--radius); background: var(--bg); }
 .theme-fields select { padding: 0 10px; color: inherit; font: inherit; }
 .theme-fields input[type=range] { accent-color: var(--text); }
-.stats-section { margin-top: 56px; }
-.stats-section h2 { margin-bottom: 16px; font-size: 26px; }
 .stats-table { overflow-x: auto; }
 .stats-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .stats-table th, .stats-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: start; }
