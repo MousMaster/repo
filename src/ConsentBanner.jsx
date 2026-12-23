@@ -7,8 +7,7 @@ export default function ConsentBanner() {
   return (
     <div className="consent" role="dialog" aria-label="Consentement aux statistiques de visite">
       <p className="consent-text">
-        Avec votre accord, nous enregistrons votre adresse IP, la page ouverte et la date de visite
-        pour mesurer notre audience. Si vous refusez, rien n’est enregistré.
+         Nous utilisons des cookies et autres traceurs pour assurer le bon fonctionnement du site, mesurer l'audience et, avec votre accord, personnaliser le contenu et les publicités. Vous pouvez accepter, refuser ou personnaliser vos choix à tout moment.
       </p>
       <div className="consent-actions">
         <button className="btn ghost sm" onClick={() => decide('yes')}>Refuser</button>
