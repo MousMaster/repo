@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Link } from '../router.jsx'
+import { fold } from './Search.jsx'
 
 // Page dédiée aux statistiques de visite (route /yftydytudydyudydfudydydy/stats).
 export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
+  const [titles, setTitles] = useState({})
+  const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = () => {
-    api.visitors()
-      .then(setVisitors)
+    Promise.all([api.visitors(), api.photos()])
+      .then(([visits, photos]) => {
+        setVisitors(visits)
+        setTitles(Object.fromEntries(photos.filter((p) => p.shareToken).map((p) => [p.shareToken, p.title || 'Sans titre'])))
+      })
       .catch((e) => { if (e.status === 401) onLogout(); else setVisitors([]) })
       .finally(() => setLoading(false))
   }
@@ -20,6 +26,22 @@ export default function Stats({ onLogout }) {
     const id = setInterval(load, 30000)
     return () => clearInterval(id)
   }, [])
+
+  const rows = visitors.map((v) => {
+    const at = new Date(v.timestamp)
+    return {
+      ...v,
+      // Le lien change à chaque publication : une visite plus ancienne n'a plus de titre connu.
+      title: titles[v.photoToken] || 'Article dépublié ou supprimé',
+      date: at.toLocaleDateString('fr-FR'),
+      time: at.toLocaleTimeString('fr-FR'),
+    }
+  })
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  const found = rows.filter((v) => {
+    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.date} ${v.time}`)
+    return words.every((w) => s.includes(w))
+  })
 
   return (
     <main>
@@ -40,28 +62,39 @@ export default function Stats({ onLogout }) {
       ) : !visitors.length ? (
         <p className="muted">Aucune visite enregistrée.</p>
       ) : (
-        <div className="stats-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Publication</th>
-                <th>Adresse IP</th>
-                <th>Date</th>
-                <th>Heure</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visitors.map((v, i) => (
-                <tr key={i}>
-                  <td>{v.photoToken.slice(0, 8)}…</td>
-                  <td>{v.ip}</td>
-                  <td title={new Date(v.timestamp).toLocaleString('fr-FR')}>{new Date(v.timestamp).toLocaleDateString('fr-FR')}</td>
-                  <td>{new Date(v.timestamp).toLocaleTimeString('fr-FR')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <input className="search" type="search" dir="auto" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="Article, identifiant, adresse IP, date ou heure" aria-label="Rechercher une visite" />
+          <p className="muted" role="status">
+            {words.length > 0 && (found.length ? `${found.length} résultat${found.length > 1 ? 's' : ''}` : 'Aucun résultat')}
+          </p>
+          {found.length > 0 && (
+            <div className="stats-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Article</th>
+                    <th>Identifiant</th>
+                    <th>Adresse IP</th>
+                    <th>Date</th>
+                    <th>Heure</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {found.map((v, i) => (
+                    <tr key={i}>
+                      <td dir="auto">{v.title}</td>
+                      <td title={v.photoToken}>{v.photoToken.slice(0, 8)}…</td>
+                      <td>{v.ip}</td>
+                      <td>{v.date}</td>
+                      <td>{v.time}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </main>
   )

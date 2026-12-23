@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Loaded, Story, usePublications } from '../publications.jsx'
 
 // Ignore la casse et les accents.
-const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export default function Search() {
   const { items, error } = usePublications()
