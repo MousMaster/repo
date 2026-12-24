@@ -188,6 +188,8 @@ h1, h2, h3 { margin: 0; font-family: var(--serif); font-weight: 700; line-height
 .theme-fields :is(input[type=color], select) { border: 1px solid #8a929a; border-radius: var(--radius); background: var(--bg); }
 .theme-fields select { padding: 0 10px; color: inherit; font: inherit; }
 .theme-fields input[type=range] { accent-color: var(--text); }
+.stats-filter { max-width: 420px; margin-top: 14px; }
+.stats-table .token { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; white-space: nowrap; }
 .stats-table { overflow-x: auto; }
 .stats-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .stats-table th, .stats-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: start; }

@@ -7,12 +7,15 @@ import { fold } from './Search.jsx'
 export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
   const [titles, setTitles] = useState({})
+  const [hiddenIps, setHiddenIps] = useState([])
   const [query, setQuery] = useState('')
+  const [token, setToken] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = () => {
-    Promise.all([api.visitors(), api.photos()])
-      .then(([visits, photos]) => {
+    Promise.all([api.visitors(), api.photos(), api.hiddenIps()])
+      .then(([visits, photos, ips]) => {
+        setHiddenIps(ips)
         setVisitors(visits)
         setTitles(Object.fromEntries(photos.filter((p) => p.shareToken).map((p) => [p.shareToken, p.title || 'Sans titre'])))
       })
@@ -27,7 +30,9 @@ export default function Stats({ onLogout }) {
     return () => clearInterval(id)
   }, [])
 
-  const rows = visitors.map((v) => {
+  const shown = visitors.filter((v) => !hiddenIps.includes(v.ip?.toLowerCase()))
+  const hiddenCount = visitors.length - shown.length
+  const rows = shown.map((v) => {
     const at = new Date(v.timestamp)
     return {
       ...v,
@@ -37,8 +42,11 @@ export default function Stats({ onLogout }) {
       time: at.toLocaleTimeString('fr-FR'),
     }
   })
+  const tokens = [...new Map(rows.map((v) => [v.photoToken, v.title]))]
+  const filtering = Boolean(token || query.trim())
   const words = fold(query).split(/\s+/).filter(Boolean)
   const found = rows.filter((v) => {
+    if (token && v.photoToken !== token) return false
     const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.date} ${v.time}`)
     return words.every((w) => s.includes(w))
   })
@@ -49,7 +57,7 @@ export default function Stats({ onLogout }) {
         <div>
           <p className="eyebrow">Administration</p>
           <h1>Statistiques des visites</h1>
-          <p className="lede">{visitors.length} visite{visitors.length > 1 ? 's' : ''} enregistrée{visitors.length > 1 ? 's' : ''}</p>
+          <p className="lede">{shown.length} visite{shown.length > 1 ? 's' : ''}{hiddenCount > 0 && ` (${hiddenCount} masquée${hiddenCount > 1 ? 's' : ''})`}</p>
         </div>
         <div className="row">
           <Link to="/yftydytudydyudydfudydydy" className="btn ghost sm">← Publications</Link>
@@ -57,16 +65,27 @@ export default function Stats({ onLogout }) {
         </div>
       </section>
 
+      <HiddenIps ips={hiddenIps} onSaved={setHiddenIps} />
+
       {loading && !visitors.length ? (
         <p className="muted">Chargement des statistiques…</p>
       ) : !visitors.length ? (
         <p className="muted">Aucune visite enregistrée.</p>
+      ) : !shown.length ? (
+        <p className="muted">Toutes les visites viennent d’adresses masquées.</p>
       ) : (
         <>
           <input className="search" type="search" dir="auto" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Article, identifiant, adresse IP, date ou heure" aria-label="Rechercher une visite" />
+            placeholder="Article, adresse IP, date…" aria-label="Rechercher une visite" />
+          <label className="field stats-filter"><span>Identifiant</span>
+            <select className="text-input" value={token} onChange={(e) => setToken(e.target.value)}>
+              <option value="">Tous les identifiants</option>
+              {token && !tokens.some(([t]) => t === token) && <option value={token}>{token}</option>}
+              {tokens.map(([t, title]) => <option key={t} value={t}>{t} · {title}</option>)}
+            </select>
+          </label>
           <p className="muted" role="status">
-            {words.length > 0 && (found.length ? `${found.length} résultat${found.length > 1 ? 's' : ''}` : 'Aucun résultat')}
+            {filtering && (found.length ? `${found.length} résultat${found.length > 1 ? 's' : ''}` : 'Aucun résultat')}
           </p>
           {found.length > 0 && (
             <div className="stats-table">
@@ -84,7 +103,7 @@ export default function Stats({ onLogout }) {
                   {found.map((v, i) => (
                     <tr key={i}>
                       <td dir="auto">{v.title}</td>
-                      <td title={v.photoToken}>{v.photoToken.slice(0, 8)}…</td>
+                      <td className="token">{v.photoToken}</td>
                       <td>{v.ip}</td>
                       <td>{v.date}</td>
                       <td>{v.time}</td>
@@ -97,5 +116,39 @@ export default function Stats({ onLogout }) {
         </>
       )}
     </main>
+  )
+}
+
+// Liste des adresses IP à masquer, une par ligne.
+function HiddenIps({ ips, onSaved }) {
+  const [draft, setDraft] = useState(null) // null : rien n'est en cours de modification
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const saved = ips.join('\n')
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try {
+      onSaved(await api.saveHiddenIps(draft.split(/[\s,;]+/).filter(Boolean)))
+      setDraft(null)
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <details className="theme-panel">
+      <summary>Adresses IP masquées <span className="muted">{ips.length || 'Aucune'}</span></summary>
+      <form className="theme-form" onSubmit={submit}>
+        <label className="field"><span>Une adresse par ligne. Leurs visites restent enregistrées, mais n’apparaissent plus dans le tableau.</span>
+          <textarea className="text-input" rows={5} dir="ltr" spellCheck={false} placeholder="203.0.113.7"
+            value={draft ?? saved} onChange={(e) => setDraft(e.target.value)} />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row">
+          <button className="btn sm" disabled={busy || draft === null || draft === saved}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button type="button" className="btn ghost sm" disabled={busy || draft === null} onClick={() => { setDraft(null); setError('') }}>Annuler</button>
+        </div>
+      </form>
+    </details>
   )
 }

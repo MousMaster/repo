@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import https from 'node:https'
+import { isIP } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_THEME, isReadable, parseTheme, themeCss } from '../src/theme.js'
 import { DEFAULT_TYPE, TYPES } from '../src/types.js'
@@ -237,6 +238,19 @@ app.post('/api/track', (req, res) => {
 
 app.get('/api/visitors', requireAdmin, (req, res) => {
   res.json([...visitors].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)))
+})
+
+// Adresses masquées dans le tableau des visites. Leurs visites restent enregistrées.
+app.get('/api/hidden-ips', requireAdmin, (req, res) => res.json(db.hiddenIps || []))
+app.put('/api/hidden-ips', requireAdmin, (req, res) => {
+  const input = req.body?.ips
+  if (!Array.isArray(input) || input.length > 500) return res.status(400).json({ error: 'Liste invalide' })
+  const ips = [...new Set(input.map((ip) => String(ip).trim().toLowerCase()).filter(Boolean))]
+  const wrong = ips.find((ip) => !isIP(ip))
+  if (wrong) return res.status(400).json({ error: `Adresse IP invalide : ${wrong.slice(0, 60)}` })
+  db.hiddenIps = ips
+  save()
+  res.json(ips)
 })
 
 // ---------- public ----------
