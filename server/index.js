@@ -6,6 +6,7 @@ import path from 'node:path'
 import https from 'node:https'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_THEME, isReadable, parseTheme, themeCss } from '../src/theme.js'
+import { DEFAULT_TYPE, TYPES } from '../src/types.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'data')
@@ -43,12 +44,13 @@ function requireAdmin(req, res, next) {
   next()
 }
 
+// p.date : date choisie dans l'administration, sinon celle de la publication.
 const adminView = (p) => ({
-  id: p.id, title: p.title, createdAt: p.createdAt, size: p.size,
+  id: p.id, title: p.title, createdAt: p.createdAt, date: p.date ?? null, type: p.type || DEFAULT_TYPE, size: p.size,
   text: p.text || '', shareToken: p.shareToken, sharedAt: p.sharedAt, src: `/img/a/${p.id}`,
 })
 const publicView = (p) => ({
-  token: p.shareToken, title: p.title, text: p.text || '', createdAt: p.createdAt, src: `/img/s/${p.shareToken}`,
+  token: p.shareToken, title: p.title, text: p.text || '', type: p.type || DEFAULT_TYPE, publishedAt: p.date ?? p.sharedAt, src: `/img/s/${p.shareToken}`,
 })
 
 const app = express()
@@ -123,6 +125,8 @@ app.patch('/api/photos/:id', requireAdmin, (req, res) => {
   if (!p) return res.status(404).json({ error: 'Introuvable' })
   if (typeof req.body.title === 'string') p.title = req.body.title.trim().slice(0, 120)
   if (typeof req.body.text === 'string') p.text = req.body.text.trim().slice(0, 20_000)
+  if (Object.hasOwn(TYPES, req.body.type)) p.type = req.body.type
+  if (req.body.date === null || (Number.isInteger(req.body.date) && Math.abs(req.body.date) <= 8.64e15)) p.date = req.body.date
   save()
   res.json(adminView(p))
 })
@@ -160,7 +164,8 @@ app.get('/theme.css', (req, res) => {
 })
 app.get('/site.js', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache')
-  res.type('js').send(`window.SITE_NAME=${JSON.stringify(currentTheme().name)}`)
+  const { name, about, aboutAr, contact, legal } = currentTheme()
+  res.type('js').send(`window.SITE=${JSON.stringify({ name, about, aboutAr, contact, legal })}`)
 })
 app.get('/api/theme', requireAdmin, (req, res) => res.json(currentTheme()))
 app.put('/api/theme', requireAdmin, (req, res) => {
@@ -236,7 +241,7 @@ app.get('/api/visitors', requireAdmin, (req, res) => {
 
 // ---------- public ----------
 app.get('/api/public', (req, res) => {
-  res.json(db.photos.filter((p) => p.shareToken).sort((a, b) => b.sharedAt - a.sharedAt).map(publicView))
+  res.json(db.photos.filter((p) => p.shareToken).sort((a, b) => (b.date ?? b.sharedAt) - (a.date ?? a.sharedAt) || b.sharedAt - a.sharedAt).map(publicView))
 })
 app.get('/api/s/:token', (req, res) => {
   const p = byToken(req.params.token)

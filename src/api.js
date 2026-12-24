@@ -23,6 +23,8 @@ export const api = {
   },
   rename: (id, title) => req('PATCH', `/api/photos/${id}`, { title }),
   setText: (id, text) => req('PATCH', `/api/photos/${id}`, { text }),
+  setType: (id, type) => req('PATCH', `/api/photos/${id}`, { type }),
+  setDate: (id, date) => req('PATCH', `/api/photos/${id}`, { date }),
   remove: (id) => req('DELETE', `/api/photos/${id}`),
   share: (id) => req('POST', `/api/photos/${id}/share`),
   unshare: (id) => req('DELETE', `/api/photos/${id}/share`),

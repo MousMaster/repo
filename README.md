@@ -3,10 +3,12 @@
 Petit site React (Vite) + mini serveur Node (Express) avec 3 dépendances au total côté exécution.
 
 - `/` : la une (dernier article en tête, articles suivants, images)
-- `/articles`, `/images`, `/recherche` : rubriques (une publication avec texte est un article, sans texte une image)
+- `/articles`, `/entretiens`, `/personnalites` : publications avec texte, selon le type choisi dans l'administration
+- `/images`, `/recherche` : publications sans texte, et recherche
 - `/yftydytudydyudydfudydydy` : administration, envoi (glisser-déposer), renommage, suppression, rédaction, publication / dépublication
-- `/yftydytudydyudydfudydydy`, section « Apparence du site » : nom du site, couleurs, police et arrondis, appliqués à tous les visiteurs
+- `/yftydytudydyudydfudydydy`, section « Apparence du site » : nom du site, couleurs, police, arrondis et textes du pied de page, appliqués à tous les visiteurs
 - `/p/<lien>` : page d'un article
+- Interface en français ou en arabe (bouton en haut du site, textes dans `src/i18n.js`) ; les articles restent dans leur langue
 
 Les photos sont **privées par défaut**. Un clic sur « Publier » génère un lien
 aléatoire (copié dans le presse-papiers) : la photo devient visible via ce lien et sur le site.

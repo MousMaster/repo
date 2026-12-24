@@ -1,14 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_THEME } from './theme.js'
 
-// Nom du site : fourni par le serveur dans /site.js, chargé avant l'application.
-let name = window.SITE_NAME || DEFAULT_THEME.name
+// Nom et textes du site : fournis par le serveur dans /site.js, chargé avant l'application.
+let site = { ...DEFAULT_THEME, ...window.SITE }
 const listeners = new Set()
 
-export const getSiteName = () => name
-export function setSiteName(value) {
-  name = value
+const getSite = () => site
+export const getSiteName = () => site.name
+export function setSite(value) {
+  site = value
   listeners.forEach((l) => l())
 }
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l) }
-export const useSiteName = () => useSyncExternalStore(subscribe, getSiteName)
+export const useSite = () => useSyncExternalStore(subscribe, getSite)
+export const useSiteName = () => useSite().name

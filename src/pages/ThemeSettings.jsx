@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { setSiteName } from '../site.js'
-import { DEFAULT_THEME, FONTS, NAME_MAX, isReadable, themeVars } from '../theme.js'
+import { setSite } from '../site.js'
+import { DEFAULT_THEME, FONTS, FOOTER_MAX, NAME_MAX, isReadable, themeVars } from '../theme.js'
 
 const COLORS = [['accent', 'Couleur d’accent'], ['bg', 'Fond'], ['text', 'Texte']]
+const FOOTER = [
+  ['about', 'Pied de page : présentation', 3, ''],
+  ['aboutAr', 'Pied de page : présentation en arabe', 3, ''],
+  ['contact', 'Pied de page : contact (une ligne par information)', 4, 'redaction@exemple.com\n+222 …\nhttps://…'],
+  ['legal', 'Pied de page : mention légale', 1, 'Vide : © année, nom du site, tous droits réservés'],
+]
 const same = (a, b) => Object.keys(DEFAULT_THEME).every((k) => a[k] === b[k])
 
 export default function ThemeSettings({ notify }) {
@@ -16,14 +22,14 @@ export default function ThemeSettings({ notify }) {
     api.theme().then((t) => { setSaved(t); setTheme(t) }).catch((e) => setError(e.message))
   }, [])
 
-  const savedName = useRef()
+  const savedSite = useRef()
   useEffect(() => {
     if (!theme) return
-    savedName.current = saved.name
-    setSiteName(theme.name.trim() || saved.name)
+    savedSite.current = saved
+    setSite({ ...theme, name: theme.name.trim() || saved.name })
   }, [theme, saved])
-  // En quittant la page sans enregistrer, le nom enregistré revient.
-  useEffect(() => () => { if (savedName.current) setSiteName(savedName.current) }, [])
+  // En quittant la page sans enregistrer, le nom et les textes enregistrés reviennent.
+  useEffect(() => () => { if (savedSite.current) setSite(savedSite.current) }, [])
 
   // Aperçu immédiat, visible seulement ici tant que rien n'est enregistré.
   useEffect(() => {
@@ -70,6 +76,12 @@ export default function ThemeSettings({ notify }) {
           <input type="range" min="0" max="24" value={theme.radius} onChange={(e) => set('radius', Number(e.target.value))} />
         </label>
       </div>
+      {FOOTER.map(([key, label, rows, placeholder]) => (
+        <label key={key} className="field"><span>{label}</span>
+          <textarea className="text-input" dir="auto" rows={rows} maxLength={FOOTER_MAX[key]} placeholder={placeholder}
+            value={theme[key]} onChange={(e) => set(key, e.target.value)} />
+        </label>
+      ))}
       {!readable && <p className="error">Le texte et le fond sont trop proches pour être lisibles. Choisissez des couleurs plus contrastées.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">

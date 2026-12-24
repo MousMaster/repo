@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { shareUrl } from '../api.js'
 import { trackVisit } from '../consent.js'
 import { Loaded, usePublications } from '../publications.jsx'
+import { useText } from '../i18n.js'
 
 export default function Images() {
   const { items, images, error } = usePublications()
+  const t = useText()
   return (
     <main>
-      <h1 className="page-title">En images</h1>
-      <Loaded items={items && images} error={error} empty="Aucune image pour le moment">
+      <h1 className="page-title">{t.sections.images}</h1>
+      <Loaded items={items && images} error={error} empty={t.empty.images}>
         <ImageGrid images={images} />
       </Loaded>
     </main>
@@ -16,6 +18,7 @@ export default function Images() {
 }
 
 export function ImageGrid({ images }) {
+  const t = useText()
   const [open, setOpen] = useState(-1)
   const close = useCallback(() => setOpen(-1), [])
   return (
@@ -24,7 +27,7 @@ export function ImageGrid({ images }) {
         {images.map((p, i) => (
           <button key={p.token} onClick={() => { setOpen(i); trackVisit(p.token) }}>
             <img src={p.src} alt="" loading="lazy" />
-            <span dir="auto">{p.title || 'Sans titre'}</span>
+            <span dir="auto">{p.title || t.untitled}</span>
           </button>
         ))}
       </div>
@@ -34,6 +37,7 @@ export function ImageGrid({ images }) {
 }
 
 function Lightbox({ photos, index, onIndex, onClose }) {
+  const t = useText()
   const p = photos[index]
   const go = useCallback((d) => onIndex((index + d + photos.length) % photos.length), [index, photos.length, onIndex])
 
@@ -49,20 +53,20 @@ function Lightbox({ photos, index, onIndex, onClose }) {
   }, [go, onClose])
 
   return (
-    <div className="lightbox" onClick={onClose} role="dialog" aria-modal="true" aria-label={p.title}>
+    <div className="lightbox" dir="ltr" onClick={onClose} role="dialog" aria-modal="true" aria-label={p.title}>
       <img key={p.token} src={p.src} alt={p.title} onClick={(e) => e.stopPropagation()} />
       <div className="lb-bar" onClick={(e) => e.stopPropagation()}>
-        <span>{p.title}</span>
+        <span dir="auto">{p.title}</span>
         <span className="muted">{index + 1} / {photos.length}</span>
-        <a className="lb-link" href={shareUrl(p.token)} target="_blank" rel="noreferrer">Lien ↗</a>
+        <a className="lb-link" href={shareUrl(p.token)} target="_blank" rel="noreferrer">{t.link}</a>
       </div>
       {photos.length > 1 && (
         <>
-          <button className="lb-nav prev" aria-label="Précédente" onClick={(e) => { e.stopPropagation(); go(-1) }}>‹</button>
-          <button className="lb-nav next" aria-label="Suivante" onClick={(e) => { e.stopPropagation(); go(1) }}>›</button>
+          <button className="lb-nav prev" aria-label={t.previous} onClick={(e) => { e.stopPropagation(); go(-1) }}>‹</button>
+          <button className="lb-nav next" aria-label={t.next} onClick={(e) => { e.stopPropagation(); go(1) }}>›</button>
         </>
       )}
-      <button className="lb-close" aria-label="Fermer" autoFocus onClick={onClose}>×</button>
+      <button className="lb-close" aria-label={t.close} autoFocus onClick={onClose}>×</button>
     </div>
   )
 }

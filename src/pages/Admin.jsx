@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, shareUrl } from '../api.js'
 import { Link, usePath } from '../router.jsx'
+import { TYPES } from '../types.js'
 import ThemeSettings from './ThemeSettings.jsx'
 import Stats from './Stats.jsx'
 
@@ -39,6 +40,9 @@ function Login({ onDone }) {
     </main>
   )
 }
+
+// Date affichée sur le site, au format de <input type="datetime-local"> (AAAA-MM-JJTHH:MM) et à l'heure locale.
+const inputDate = (p) => new Date(p.date ?? p.sharedAt ?? p.createdAt).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T')
 
 function Dashboard({ onLogout }) {
   const [photos, setPhotos] = useState([])
@@ -91,6 +95,20 @@ function Dashboard({ onLogout }) {
     if (text === p.text) return
     try { update(await api.setText(p.id, text)); notify('Texte enregistré') } catch (e) { notify(e.message) }
   }
+  async function saveType(p, type) {
+    try { update(await api.setType(p.id, type)); notify('Type enregistré') } catch (e) { notify(e.message) }
+  }
+  async function saveDate(p, input) {
+    if (input.value === inputDate(p)) return
+    const date = input.value ? new Date(input.value).getTime() : null
+    if (input.validity.badInput || date > Date.now()) { input.value = inputDate(p); return notify('Date invalide ou dans le futur') }
+    try {
+      const r = await api.setDate(p.id, date)
+      update(r)
+      input.value = inputDate(r)
+      notify(date ? 'Date enregistrée' : 'Date d’origine rétablie')
+    } catch (e) { notify(e.message) }
+  }
   function copy(t, done = '') {
     navigator.clipboard?.writeText(shareUrl(t)).then(() => notify(done ? `${done}, lien copié` : 'Lien copié'), () => notify(done || 'Copie impossible'))
   }
@@ -117,7 +135,7 @@ function Dashboard({ onLogout }) {
       </section>
 
       <details className="card theme-panel">
-        <summary>Apparence du site <span className="muted">Nom, couleurs, police, arrondis</span></summary>
+        <summary>Apparence du site <span className="muted">Nom, couleurs, police, arrondis, pied de page</span></summary>
         <ThemeSettings notify={notify} />
       </details>
 
@@ -149,6 +167,14 @@ function Dashboard({ onLogout }) {
               <label className="field"><span>Titre de l’article</span>
               <input className="title-input" dir="auto" defaultValue={p.title} key={p.title}
                 onBlur={(e) => rename(p, e.target.value.trim() || p.title)}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
+              <label className="field"><span>Type</span>
+              <select className="text-input" value={p.type} onChange={(e) => saveType(p, e.target.value)}>
+                {Object.entries(TYPES).map(([type, t]) => <option key={type} value={type}>{t.label}</option>)}
+              </select></label>
+              <label className="field"><span>Date et heure de publication</span>
+              <input className="text-input" type="datetime-local" defaultValue={inputDate(p)} key={inputDate(p)}
+                onBlur={(e) => saveDate(p, e.currentTarget)}
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
               <textarea className="text-input" dir="auto" rows={6} defaultValue={p.text} maxLength={20000}
                 aria-label={`Texte de l’article « ${p.title} »`}

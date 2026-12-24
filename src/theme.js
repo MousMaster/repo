@@ -7,7 +7,14 @@ export const FONTS = {
 }
 
 export const NAME_MAX = 40
-export const DEFAULT_THEME = { name: 'Lumière', accent: '#ffd21f', bg: '#ffffff', text: '#14171a', font: 'classique', radius: 4 }
+// Textes du pied de page et leur longueur maximale.
+export const FOOTER_MAX = { about: 400, aboutAr: 400, contact: 400, legal: 160 }
+export const DEFAULT_THEME = {
+  about: 'L’actualité en articles, entretiens, portraits et images.',
+  aboutAr: 'الأخبار في مقالات ومقابلات وشخصيات وصور.',
+  contact: '', legal: '',
+  name: 'Lumière', accent: '#ffd21f', bg: '#ffffff', text: '#14171a', font: 'classique', radius: 4,
+}
 
 const HEX = /^#[0-9a-f]{6}$/i
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -30,9 +37,10 @@ export const isReadable = (theme) => contrast(theme.text, theme.bg) >= 4.5
 export function parseTheme(input) {
   const t = { ...DEFAULT_THEME, ...input }
   const name = typeof t.name === 'string' ? t.name.trim() : ''
-  const valid = name && name.length <= NAME_MAX && [t.accent, t.bg, t.text].every((c) => typeof c === 'string' && HEX.test(c))
+  const texts = Object.entries(FOOTER_MAX).map(([key, max]) => [key, typeof t[key] === 'string' && t[key].length <= max ? t[key].trim() : null])
+  const valid = texts.every(([, v]) => v !== null) && name && name.length <= NAME_MAX && [t.accent, t.bg, t.text].every((c) => typeof c === 'string' && HEX.test(c))
     && Object.hasOwn(FONTS, t.font) && Number.isInteger(t.radius) && t.radius >= 0 && t.radius <= 24
-  return valid ? { name, accent: t.accent, bg: t.bg, text: t.text, font: t.font, radius: t.radius } : null
+  return valid ? { ...Object.fromEntries(texts), name, accent: t.accent, bg: t.bg, text: t.text, font: t.font, radius: t.radius } : null
 }
 
 export function themeVars(t) {

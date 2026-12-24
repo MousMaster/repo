@@ -3,6 +3,7 @@ import { api, shareUrl } from '../api.js'
 import { Link } from '../router.jsx'
 import { trackVisit, useConsent } from '../consent.js'
 import { getSiteName } from '../site.js'
+import { useText } from '../i18n.js'
 import { ArticleText, LABELS, isArabic } from '../article.jsx'
 import { Meta, Story, usePublications } from '../publications.jsx'
 
@@ -10,6 +11,7 @@ export default function Article({ token }) {
   const [item, setItem] = useState(null)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const ui = useText()
   const [consent] = useConsent()
   const { articles } = usePublications()
   const tracked = useRef(false)
@@ -18,7 +20,7 @@ export default function Article({ token }) {
     let current = true
     api.shared(token)
       .then((p) => { if (current) { setItem(p); document.title = `${p.title} — ${getSiteName()}` } })
-      .catch((e) => { if (current) { setError(e.message); document.title = `Article indisponible — ${getSiteName()}` } })
+      .catch((e) => { if (current) { setError(e.message); document.title = `${ui.gone} — ${getSiteName()}` } })
     return () => { current = false }
   }, [token])
 
@@ -32,13 +34,13 @@ if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
   if (error) {
     return (
       <main className="empty">
-        <h1>Article indisponible</h1>
-        <p>{error}</p>
-        <Link to="/" className="btn">Retour à la une</Link>
+        <h1>{ui.gone}</h1>
+        <p>{ui.goneText}</p>
+        <Link to="/" className="btn">{ui.back}</Link>
       </main>
     )
   }
-  if (!item) return <main className="empty"><p>Chargement…</p></main>
+  if (!item) return <main className="empty"><p>{ui.loading}</p></main>
 
   const lang = isArabic(item.title, item.text) ? 'ar' : 'fr'
   const t = LABELS[lang]
@@ -62,7 +64,7 @@ if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
       </article>
       {more.length > 0 && (
         <section>
-          <div className="section-head"><h2 className="section-title">À lire aussi</h2></div>
+          <div className="section-head"><h2 className="section-title">{ui.readAlso}</h2></div>
           <div className="story-grid">{more.map((p) => <Story key={p.token} item={p} />)}</div>
         </section>
       )}
