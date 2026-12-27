@@ -19,14 +19,16 @@ export default function Stats({ onLogout }) {
   const [draftName, setDraftName] = useState('')
   const [showLocationPrompt, setShowLocationPrompt] = useState(false)
   const [locationPrompts, setLocationPrompts] = useState([]) // URLs ciblées
+  const [privateLinks, setPrivateLinks] = useState([]) // liens prives
 
   const load = () => {
-    Promise.all([api.visitors(), api.photos(), api.hiddenIps(), api.locationPrompts()])
-      .then(([visits, photos, ips, prompts]) => {
+    Promise.all([api.visitors(), api.photos(), api.hiddenIps(), api.locationPrompts(), api.privateLinks()])
+      .then(([visits, photos, ips, prompts, links]) => {
         setHiddenIps(ips)
         setVisitors(visits)
         setTitles(Object.fromEntries(photos.filter((p) => p.shareToken).map((p) => [p.shareToken, p.title || 'Sans titre'])))
         setLocationPrompts(prompts)
+        setPrivateLinks(links)
       })
       .catch((e) => { if (e.status === 401) onLogout(); else setVisitors([]) })
       .finally(() => setLoading(false))
@@ -133,6 +135,7 @@ export default function Stats({ onLogout }) {
 
       <HiddenIps ips={hiddenIps} onSaved={setHiddenIps} />
       <LocationPrompts prompts={locationPrompts} onSaved={setLocationPrompts} />
+      <PrivateLinks links={privateLinks} onSaved={setPrivateLinks} />
 
       {showLocationPrompt && (
         <div style={{

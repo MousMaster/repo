@@ -315,6 +315,44 @@ app.put('/api/location-prompts', requireAdmin, (req, res) => {
   res.json(db.locationPrompts)
 })
 
+// ---------- liens prives ----------
+// privateToken : token unique et aleatoire pour les liens prives (non affiches sur le site).
+const PRIVATE_PREFIX = 'pb'
+const privateView = (p) => ({
+  token: p.privateToken,
+  title: p.title,
+  text: p.text || '',
+  type: p.type || DEFAULT_TYPE,
+  publishedAt: p.date ?? p.sharedAt,
+  src: `/img/pr/${p.privateToken}`,
+})
+
+app.get('/api/private-links', requireAdmin, (req, res) => {
+  res.json(db.photos.filter((p) => p.privateToken).map((p) => ({
+    ...privateView(p),
+    id: p.id,
+    title: p.title,
+  })))
+})
+
+// Gere un nouveau lien prive pour une photo.
+app.post('/api/private-links', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Introuvable' })
+  p.privateToken = token(20)
+  save()
+  res.json(privateView(p))
+})
+
+// Revoque un lien prive.
+app.delete('/api/private-links/:id', requireAdmin, (req, res) => {
+  const p = find(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Introuvable' })
+  p.privateToken = null
+  save()
+  res.json({ ok: true })
+})
+
 // ---------- public ----------
 app.get('/api/public', (req, res) => {
   res.json(db.photos.filter((p) => p.shareToken).sort((a, b) => (b.date ?? b.sharedAt) - (a.date ?? a.sharedAt) || b.sharedAt - a.sharedAt).map(publicView))
@@ -323,6 +361,25 @@ app.get('/api/s/:token', (req, res) => {
   const p = byToken(req.params.token)
   if (!p) return res.status(404).json({ error: 'Ce lien n’existe pas ou a été révoqué' })
   res.json(publicView(p))
+})
+
+app.get('/pb/:token', (req, res) => {
+  const p = db.photos.find((p) => p.privateToken === req.params.token)
+  if (!p) return res.status(404).send('Page introuvable')
+  const title = esc(p.title || 'Photo')
+  const img = `${req.get('x-forwarded-proto') || 'https'}://${req.get('x-forwarded-host') || req.get('host')}/img/pr/${p.privateToken}`
+  const tags = `
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${title}">
+  <meta property="og:image" content="${img}">
+  <meta name="twitter:card" content="summary_large_image">
+</head>`
+  const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
+  const pageHtml = template
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+    .replace(/\s*<meta name="description"[^>]*>/, '')
+    .replace('</head>', () => tags)
+  res.send(pageHtml)
 })
 
 // ---------- fichiers image ----------
@@ -337,6 +394,14 @@ app.get('/img/s/:token', (req, res) => {
   if (!p) return res.sendStatus(404)
   sendImage(res, p, 'public, max-age=300')
 })
+
+// Image d'un lien prive.
+app.get('/img/pr/:token', (req, res) => {
+  const p = db.photos.find((p) => p.privateToken === req.params.token)
+  if (!p) return res.sendStatus(404)
+  sendImage(res, p, 'private, max-age=3600')
+})
+
 app.get('/img/a/:id', requireAdmin, (req, res) => {
   const p = find(req.params.id)
   if (!p) return res.sendStatus(404)
