@@ -3,6 +3,9 @@ import { api } from '../api.js'
 import { Link } from '../router.jsx'
 import { fold } from './Search.jsx'
 
+const countryNames = new Intl.DisplayNames('fr', { type: 'region' })
+const countryName = (code) => { try { return code ? countryNames.of(code) : '—' } catch { return code } }
+
 // Page dédiée aux statistiques de visite (route /yftydytudydyudydfudydydy/stats).
 export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
@@ -38,6 +41,8 @@ export default function Stats({ onLogout }) {
       ...v,
       // Le lien change à chaque publication : une visite plus ancienne n'a plus de titre connu.
       title: titles[v.photoToken] || 'Article dépublié ou supprimé',
+      country: countryName(v.country),
+      city: v.city || '—',
       date: at.toLocaleDateString('fr-FR'),
       time: at.toLocaleTimeString('fr-FR'),
     }
@@ -47,7 +52,7 @@ export default function Stats({ onLogout }) {
   const words = fold(query).split(/\s+/).filter(Boolean)
   const found = rows.filter((v) => {
     if (token && v.photoToken !== token) return false
-    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.date} ${v.time}`)
+    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.country} ${v.city} ${v.date} ${v.time}`)
     return words.every((w) => s.includes(w))
   })
 
@@ -76,7 +81,7 @@ export default function Stats({ onLogout }) {
       ) : (
         <>
           <input className="search" type="search" dir="auto" value={query} onChange={(e) => setQuery(e.target.value)}
-            placeholder="Article, adresse IP, date…" aria-label="Rechercher une visite" />
+            placeholder="Article, adresse IP, pays, ville, date…" aria-label="Rechercher une visite" />
           <label className="field stats-filter"><span>Identifiant</span>
             <select className="text-input" value={token} onChange={(e) => setToken(e.target.value)}>
               <option value="">Tous les identifiants</option>
@@ -95,6 +100,8 @@ export default function Stats({ onLogout }) {
                     <th>Article</th>
                     <th>Identifiant</th>
                     <th>Adresse IP</th>
+                    <th>Pays</th>
+                    <th>Ville</th>
                     <th>Date</th>
                     <th>Heure</th>
                   </tr>
@@ -105,6 +112,8 @@ export default function Stats({ onLogout }) {
                       <td dir="auto">{v.title}</td>
                       <td className="token">{v.photoToken}</td>
                       <td>{v.ip}</td>
+                      <td>{v.country}</td>
+                      <td>{v.city}</td>
                       <td>{v.date}</td>
                       <td>{v.time}</td>
                     </tr>

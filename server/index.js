@@ -220,6 +220,18 @@ function getClientIP(req) {
   return ip
 }
 
+// Pays et ville ajoutés par Cloudflare (la ville demande l'option « Add visitor location headers »).
+function getLocation(req) {
+  const country = req.headers['cf-ipcountry']
+  const city = req.headers['cf-ipcity']
+  return {
+    // XX : pays inconnu, T1 : réseau Tor.
+    country: /^[A-Z]{2}$/.test(country || '') && country !== 'XX' ? country : null,
+    // Node lit les en-têtes en latin1, Cloudflare les envoie en UTF-8.
+    city: city ? Buffer.from(city, 'latin1').toString('utf8').slice(0, 100) : null,
+  }
+}
+
 app.post('/api/track', (req, res) => {
   const { photoToken, consent } = req.body || {}
   if (!photoToken) return res.status(400).json({ error: 'Missing photo token' })
@@ -229,6 +241,7 @@ app.post('/api/track', (req, res) => {
   const entry = {
     photoToken,
     ip: getClientIP(req),
+    ...getLocation(req),
     timestamp: new Date().toISOString(),
   }
   visitors.push(entry)
