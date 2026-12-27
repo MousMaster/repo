@@ -137,12 +137,14 @@ export default function Stats({ onLogout }) {
       {showLocationPrompt && (
         <div style={{
           position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
-          background: 'rgba(0,0,0,0.7)', padding: '24px 16px',
-          display: 'flex', justifyContent: 'center', alignItems: 'center',
+          background: 'rgba(0,0,0,0.4)', padding: '24px 16px',
+          display: 'flex', justifyContent: 'center', alignItems: 'flex-start',
+          pointerEvents: 'none',
         }}>
           <div style={{
             background: 'white', borderRadius: 16, padding: '32px 24px', maxWidth: 340, width: '100%',
             boxShadow: '0 20px 60px rgba(0,0,0,0.3)', textAlign: 'center',
+            pointerEvents: 'auto',
           }}>
             <div style={{ fontSize: 48, marginBottom: 16 }}>📍</div>
             <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
