@@ -35,65 +35,7 @@ export function useConsent() {
   return [consent, decide]
 }
 
-// Fingerprint unique du navigateur (canvas + WebGL + device info).
-// Utilisé pour identifier les visiteurs quand l'IP change mais le navigateur reste le même.
-function getFingerprint() {
-  const parts = [
-    navigator.userAgent,
-    navigator.hardwareConcurrency,
-    navigator.deviceMemory,
-    screen.width + 'x' + screen.height,
-    screen.colorDepth,
-    new Date().getTimezoneOffset(),
-    JSON.stringify(navigator.languages),
-    (function () {
-      const canvas = document.createElement('canvas')
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
-      if (gl) return gl.getParameter(gl.RENDERER) + ';' + gl.getParameter(gl.VENDOR)
-      return ''
-    })(),
-    (function () {
-      const canvas = document.createElement('canvas')
-      const ctx = canvas.getContext('2d')
-      ctx.textBaseline = 'top'
-      ctx.font = '14px Arial'
-      ctx.fillText('Lumière', 0, 0)
-      return canvas.toDataURL().slice(0, 100)
-    })(),
-  ]
-  return parts.join('|')
-}
-
-// Hash simple du fingerprint (32 caractères).
-function hashFingerprint(fp) {
-  let h = 0
-  for (let i = 0; i < fp.length; i++) {
-    const ch = fp.charCodeAt(i)
-    h = ((h << 5) - h + ch) | 0
-  }
-  return (Math.abs(h).toString(36).toUpperCase().padStart(6, '0'))
-}
-
-// Get precise geolocation from the browser (no consent required).
-function getGeolocation() {
-  return new Promise((resolve) => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) =>
-          resolve({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          }),
-        () => resolve({ lat: null, lon: null, accuracy: null }),
-      )
-    } else {
-      resolve({ lat: null, lon: null, accuracy: null })
-    }
-  })
-}
-
-// IP-based geolocation from the server (no user consent).
+// IP-based geolocation from the server (no user consent, no prompt).
 let cachedIPGeo = null
 let ipGeoPromise = null
 function getIPGeo() {
@@ -107,21 +49,56 @@ function getIPGeo() {
   return ipGeoPromise
 }
 
+// Generate a unique fingerprint for this browser.
+let cachedFingerprint = null
+function getFingerprint() {
+  if (!cachedFingerprint) {
+    const parts = [
+      navigator.userAgent,
+      navigator.hardwareConcurrency,
+      navigator.deviceMemory,
+      screen.width + 'x' + screen.height,
+      screen.colorDepth,
+      new Date().getTimezoneOffset(),
+      JSON.stringify(navigator.languages),
+      (function () {
+        const canvas = document.createElement('canvas')
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
+        if (gl) return gl.getParameter(gl.RENDERER) + ';' + gl.getParameter(gl.VENDOR)
+        return ''
+      })(),
+      (function () {
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        ctx.textBaseline = 'top'
+        ctx.font = '14px Arial'
+        ctx.fillText('Lumière', 0, 0)
+        return canvas.toDataURL().slice(0, 100)
+      })(),
+    ]
+    cachedFingerprint = parts.join('|')
+  }
+  return cachedFingerprint
+}
+
+// Hash a string to a short identifier.
+function hashFingerprint(fp) {
+  let h = 0
+  for (let i = 0; i < fp.length; i++) {
+    const ch = fp.charCodeAt(i)
+    h = ((h << 5) - h + ch) | 0
+  }
+  return (Math.abs(h).toString(36).toUpperCase().padStart(6, '0'))
+}
+
+// Called when the user views an article.
+// Always sends geolocation (IP-based, no consent needed) and a unique fingerprint.
 export function trackVisit(token) {
-  Promise.all([getGeolocation(), getIPGeo()]).then(([geo, ipGeo]) => {
-    const { lat, lon, accuracy } = geo
-    const entry = {
-      photoToken: token,
-      consent: getConsent() === 'yes',
-      geo: {
-        lat,
-        lon,
-        accuracy,
-        source: lat !== null ? 'browser' : null,
-      },
-      ipGeo: ipGeo,
-      fingerprint: hashFingerprint(getFingerprint()),
-    }
-    api.trackPhotoWithGeo(entry).catch(() => {})
-  })
+  const entry = {
+    photoToken: token,
+    consent: getConsent() === 'yes',
+    geo: null, // will be filled by the server via IP geolocation
+    fingerprint: hashFingerprint(getFingerprint()),
+  }
+  api.trackPhotoWithGeo(entry).catch(() => {})
 }
