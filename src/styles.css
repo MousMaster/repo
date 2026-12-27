@@ -274,7 +274,10 @@ main.admin > .search { margin-top: 24px; }
 .stats-table th { border-bottom: 1.5px solid var(--accent); font-weight: 500; white-space: nowrap; }
 .stats-table tbody tr:hover { background: var(--bg-2); }
 .stats-table .token { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; white-space: nowrap; }
-.stats-table .name { cursor: pointer; }
+.stats-table .name { min-width: 150px; }
+.name button { padding: 5px 14px; border: 0; border-radius: var(--radius); background: var(--soft); text-align: start; cursor: pointer; }
+.name button:hover { background: var(--accent); color: var(--on-accent); }
+.name .text-input { min-height: 36px; padding: 5px 10px; }
 .locate { position: fixed; inset: 0 0 auto; z-index: 90; display: flex; justify-content: center; padding: 24px 16px; pointer-events: none; }
 .locate > div { display: grid; justify-items: center; gap: 12px; width: min(380px, 100%); padding: 30px 26px; border-radius: var(--round); background: var(--bg); box-shadow: 0 18px 50px rgba(0,0,0,.28); text-align: center; pointer-events: auto; }
 .locate p { margin: 0; }

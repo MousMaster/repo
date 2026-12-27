@@ -313,13 +313,19 @@ app.put('/api/hidden-ips', requireAdmin, (req, res) => {
 // stocké dans db.fingerprintNames = { "ABC123": "Jean Dupont" }
 const defaultFingerprintNames = {}
 if (!db.fingerprintNames) db.fingerprintNames = defaultFingerprintNames
+// « null » et « — » : noms vides enregistrés par erreur dans les versions précédentes.
+const cleanName = (v) => {
+  const name = typeof v === 'string' ? v.trim().slice(0, 60) : ''
+  return name && name !== 'null' && name !== '—' ? name : null
+}
+for (const [k, v] of Object.entries(db.fingerprintNames)) db.fingerprintNames[k] = cleanName(v)
 
 app.get('/api/fingerprint-names', requireAdmin, (req, res) => res.json(db.fingerprintNames))
 app.put('/api/fingerprint-names', requireAdmin, (req, res) => {
   const input = req.body?.names
   if (!input || typeof input !== 'object') return res.status(400).json({ error: 'Format invalide' })
   db.fingerprintNames = Object.fromEntries(
-    Object.entries(input).map(([k, v]) => [k, String(v).trim().slice(0, 60) || null]),
+    Object.entries(input).map(([k, v]) => [k, cleanName(v)]),
   )
   save()
   res.json(db.fingerprintNames)

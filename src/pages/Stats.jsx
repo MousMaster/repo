@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, privateUrl } from '../api.js'
 import { Link } from '../router.jsx'
 import { fold } from './Search.jsx'
@@ -16,8 +16,7 @@ export default function Stats({ onLogout }) {
   const [query, setQuery] = useState('')
   const [token, setToken] = useState('')
   const [loading, setLoading] = useState(true)
-  const [editing, setEditing] = useState(null) // fingerprint being edited
-  const [draftName, setDraftName] = useState('')
+  const [nameError, setNameError] = useState('')
   const [showLocationPrompt, setShowLocationPrompt] = useState(false)
   const [locationPrompts, setLocationPrompts] = useState([]) // URLs ciblées
   const [privateLinks, setPrivateLinks] = useState([]) // liens prives
@@ -55,19 +54,15 @@ export default function Stats({ onLogout }) {
     }
   }, [locationPrompts, visitors.length])
 
-  // Sauvegarde le nom pour un fingerprint.
-  async function saveName(fingerprint) {
-    const name = draftName.trim() || null
-    await api.saveFingerprintNames({ ...fingerprintNames, [fingerprint]: name })
-    setFingerprintNames({ ...fingerprintNames, [fingerprint]: name })
-    setEditing(null)
-    setDraftName('')
-  }
-
-  // Click to start editing the fingerprint name.
-  function startEdit(fingerprint, currentName) {
-    setEditing(fingerprint)
-    setDraftName(currentName || '')
+  // Enregistre le nom d'un visiteur ; il s'applique à toutes ses visites. Vide : le nom est retiré.
+  async function saveName(fingerprint, name) {
+    setNameError('')
+    try {
+      setFingerprintNames(await api.saveFingerprintNames({ ...fingerprintNames, [fingerprint]: name || null }))
+    } catch (e) {
+      if (e.status === 401) onLogout()
+      else setNameError(`Nom non enregistré : ${e.message}`)
+    }
   }
 
   // Demander la localisation exacte via le navigateur (prompt natif iOS).
@@ -105,8 +100,9 @@ export default function Stats({ onLogout }) {
       country: countryName(v.country),
       city: v.city || '—',
       geo: v.geo || (v.lat && v.lon ? { lat: v.lat, lon: v.lon, source: 'ip' } : null),
-      fingerprint: v.fingerprint || '—',
-      name: (v.name && v.name.trim()) ? v.name.trim() : (fingerprintNames[v.fingerprint] || '—'),
+      fingerprint: v.fingerprint || '',
+      // Le nom choisi dans l'administration l'emporte sur celui enregistré avec la visite.
+      name: (Object.hasOwn(fingerprintNames, v.fingerprint || '') ? fingerprintNames[v.fingerprint] : typeof v.name === 'string' && v.name.trim()) || '',
       date: at.toLocaleDateString('fr-FR'),
       time: at.toLocaleTimeString('fr-FR'),
     }
@@ -116,7 +112,7 @@ export default function Stats({ onLogout }) {
   const words = fold(query).split(/\s+/).filter(Boolean)
   const found = rows.filter((v) => {
     if (token && v.photoToken !== token) return false
-    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.country} ${v.city} ${v.fingerprint} ${v.date} ${v.time}`)
+    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.country} ${v.city} ${v.fingerprint} ${v.name} ${v.date} ${v.time}`)
     return words.every((w) => s.includes(w))
   })
 
@@ -170,6 +166,7 @@ export default function Stats({ onLogout }) {
           <p className="muted" role="status">
             {filtering && (found.length ? `${found.length} résultat${found.length > 1 ? 's' : ''}` : 'Aucun résultat')}
           </p>
+          {nameError && <p className="error" role="alert">{nameError}</p>}
           {found.length > 0 && (
             <div className="stats-table">
               <table>
@@ -188,8 +185,8 @@ export default function Stats({ onLogout }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {found.map((v, i) => (
-                    <tr key={i}>
+                  {found.map((v) => (
+                    <tr key={`${v.timestamp} ${v.ip} ${v.photoToken}`}>
                       <td dir="auto">{v.title}</td>
                       <td className="token">{v.photoToken}</td>
                       <td>{v.ip}</td>
@@ -198,16 +195,9 @@ export default function Stats({ onLogout }) {
                       <td>{v.geo?.lat && v.geo?.lon
                           ? `${v.geo.lat.toFixed(2)}, ${v.geo.lon.toFixed(2)}`
                           : (v.geo?.source === 'ip' ? '—' : '—')}</td>
-                      <td>{v.fingerprint}</td>
-                      <td className="name" onClick={() => startEdit(v.fingerprint, v.name)}>
-                        {
-                          editing === v.fingerprint
-                            ? <input className="text-input sm" type="text" defaultValue={v.name} aria-label="Nom du visiteur"
-                              onChange={(e) => setDraftName(e.target.value)}
-                              onKeyDown={(e) => { if (e.key === 'Enter') saveName(v.fingerprint); else if (e.key === 'Escape') setEditing(null) }}
-                              onBlur={() => saveName(v.fingerprint)} autoFocus />
-                            : v.name
-                        }
+                      <td>{v.fingerprint || '—'}</td>
+                      <td className="name">
+                        {v.fingerprint ? <NameCell name={v.name} onSave={(name) => saveName(v.fingerprint, name)} /> : '—'}
                       </td>
                       <td>{v.date}</td>
                       <td>{v.time}</td>
@@ -220,6 +210,33 @@ export default function Stats({ onLogout }) {
         </>
       )}
     </main>
+  )
+}
+
+// Nom modifiable d'un visiteur. Chaque ligne gère sa propre saisie : un même visiteur peut en avoir plusieurs.
+function NameCell({ name, onSave }) {
+  const [editing, setEditing] = useState(false)
+  const cancelled = useRef(false)
+
+  if (!editing) {
+    return (
+      <button type="button" dir="auto" title="Modifier le nom" onClick={() => { cancelled.current = false; setEditing(true) }}>
+        {name || 'Nommer'}
+      </button>
+    )
+  }
+  // Entrée et Échap passent par la perte de focus : un seul enregistrement possible.
+  return (
+    <input className="text-input" type="text" dir="auto" maxLength={60} defaultValue={name} aria-label="Nom du visiteur" autoFocus
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') cancelled.current = true
+        if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+      }}
+      onBlur={(e) => {
+        const value = e.currentTarget.value.trim()
+        setEditing(false)
+        if (!cancelled.current && value !== name) onSave(value)
+      }} />
   )
 }
 
@@ -294,7 +311,7 @@ function LocationPrompts({ prompts, onSaved }) {
 }
 
 // Liens privés : donnent accès à une publication sans l'afficher sur le site.
-function PrivateLinks({ links, photos, onSaved }) {
+export function PrivateLinks({ links, photos, onSaved }) {
   const [id, setId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
