@@ -3,7 +3,7 @@
 export const FONTS = {
   classique: ['Classique (Alegreya)', "'Alegreya Variable', 'Noto Naskh Arabic Variable', Charter, Georgia, serif"],
   moderne: ['Moderne (sans empattement)', "ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"],
-  arrondie: ['Arrondie', "ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif"],
+  arrondie: ['Arrondie (Readex Pro)', "'Readex Pro Variable', ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', Nunito, system-ui, sans-serif"],
 }
 
 export const NAME_MAX = 40
@@ -15,7 +15,14 @@ export const DEFAULT_THEME = {
   about: 'L’actualité en articles, entretiens, portraits et images.',
   aboutAr: 'الأخبار في مقالات ومقابلات وشخصيات وصور.',
   contact: '', legal: '',
-  name: 'Lumière', nameAr: '', langs: 'both', showName: true, accent: '#ffd21f', bg: '#ffffff', text: '#14171a', font: 'classique', radius: 4,
+  name: 'Lumière', nameAr: '', langs: 'both', showName: true, accent: '#0b5a3c', bg: '#ffffff', text: '#10241b', font: 'arrondie', radius: 24,
+}
+
+// Apparence d'origine des versions précédentes : jamais personnalisée, elle suit le nouveau style.
+const OLD_LOOK = { accent: '#ffd21f', bg: '#ffffff', text: '#14171a', font: 'classique', radius: 4 }
+export function upgradeTheme(theme) {
+  if (!theme || !Object.keys(OLD_LOOK).every((k) => theme[k] === OLD_LOOK[k])) return theme
+  return { ...theme, ...Object.fromEntries(Object.keys(OLD_LOOK).map((k) => [k, DEFAULT_THEME[k]])) }
 }
 
 const HEX = /^#[0-9a-f]{6}$/i

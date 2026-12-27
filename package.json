@@ -17,8 +17,7 @@
   "devDependencies": {
     "@fontsource-variable/alegreya": "^6.0.1",
     "@fontsource-variable/noto-naskh-arabic": "^6.0.0",
-    "@fontsource-variable/noto-sans-arabic": "^6.0.0",
-    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource-variable/readex-pro": "^6.0.1",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.5"
   }

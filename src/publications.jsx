@@ -94,6 +94,7 @@ export function Story({ item, variant = 'card' }) {
           <Title>{item.title || ui.untitled}</Title>
           {item.text && variant !== 'side' && <p className="excerpt">{excerpt(item.text)}</p>}
           <Meta item={item} />
+          {variant === 'lead' && item.text && <span className="cta">{LABELS[lang].open}</span>}
         </div>
       </Link>
     </article>

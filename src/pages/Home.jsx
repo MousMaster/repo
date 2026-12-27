@@ -37,7 +37,7 @@ export default function Home() {
           )
         })}
         {pictures.length > 0 && (
-          <section className="band ink">
+          <section className="band">
             <SectionHead title={t.sections.images} to="/images" />
             <ImageGrid images={pictures} mosaic={pictures.length === 5} />
           </section>

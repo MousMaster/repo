@@ -6,7 +6,7 @@ import path from 'node:path'
 import https from 'node:https'
 import { isIP } from 'node:net'
 import { fileURLToPath } from 'node:url'
-import { DEFAULT_THEME, isReadable, parseTheme, themeCss } from '../src/theme.js'
+import { DEFAULT_THEME, isReadable, parseTheme, themeCss, upgradeTheme } from '../src/theme.js'
 import { DEFAULT_TYPE, TYPES } from '../src/types.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -157,6 +157,8 @@ app.delete('/api/photos/:id/share', requireAdmin, (req, res) => {
 })
 
 // ---------- apparence ----------
+// lookVersion : un thème enregistré depuis le nouveau style est un choix, on n'y touche plus.
+if (db.lookVersion !== 2) { db.theme = upgradeTheme(db.theme); db.lookVersion = 2 }
 const currentTheme = () => parseTheme(db.theme) || DEFAULT_THEME
 app.get('/theme.css', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache')

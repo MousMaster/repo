@@ -68,7 +68,7 @@ if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
         </div>
       </article>
       {more.length > 0 && (
-        <section className="band ink">
+        <section className="band">
           <div className="section-head"><h2 className="section-title">{ui.readAlso}</h2></div>
           <StoryList items={more} />
         </section>
