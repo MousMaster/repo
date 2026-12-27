@@ -118,6 +118,7 @@ function Dashboard({ onLogout }) {
 
   return (
     <main
+      className="admin"
       onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false) }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files) }}
@@ -135,7 +136,7 @@ function Dashboard({ onLogout }) {
       </section>
 
       <details className="card theme-panel">
-        <summary>Apparence du site <span className="muted">Nom, couleurs, police, arrondis, pied de page</span></summary>
+        <summary>Apparence du site <span className="muted">Nom, logo, langues, couleurs, police, pied de page</span></summary>
         <ThemeSettings notify={notify} />
       </details>
 

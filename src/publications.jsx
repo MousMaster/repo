@@ -61,16 +61,36 @@ export function Meta({ item }) {
   )
 }
 
-// variant : 'lead' (grande une), 'side' (vignette à côté) ou 'card'.
+// Rubrique au-dessus du titre, dans la langue de l'article. Une image seule n'en a pas.
+export function Kicker({ item }) {
+  const t = LABELS[isArabic(item.title, item.text) ? 'ar' : 'fr']
+  return item.text && t.kinds[item.type] ? <p className="kicker">{t.kinds[item.type]}</p> : null
+}
+
+// Grille d'articles ; seul, un article prend toute la largeur. feature : le premier est mis en avant.
+export function StoryList({ items, feature = false }) {
+  const alone = items.length === 1
+  const [first, rest] = feature || alone ? [items[0], items.slice(1)] : [null, items]
+  return (
+    <>
+      {first && <Story item={first} variant="feature" />}
+      {rest.length === 1 && <Story item={rest[0]} variant="feature" />}
+      {rest.length > 1 && <div className="story-grid">{rest.map((p) => <Story key={p.token} item={p} />)}</div>}
+    </>
+  )
+}
+
+// variant : 'lead' (grande une), 'feature' (pleine largeur), 'side' (vignette à côté) ou 'card'.
 export function Story({ item, variant = 'card' }) {
   const lang = isArabic(item.title, item.text) ? 'ar' : 'fr'
   const ui = useText()
-  const Title = variant === 'lead' ? 'h1' : 'h3'
+  const Title = variant === 'lead' ? 'h1' : variant === 'feature' ? 'h2' : 'h3'
   return (
     <article className={`story ${variant}`} lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <Link to={`/p/${item.token}`}>
         <img src={item.src} alt="" loading={variant === 'card' ? 'lazy' : 'eager'} />
         <div className="story-body">
+          <Kicker item={item} />
           <Title>{item.title || ui.untitled}</Title>
           {item.text && variant !== 'side' && <p className="excerpt">{excerpt(item.text)}</p>}
           <Meta item={item} />

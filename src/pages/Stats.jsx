@@ -119,7 +119,7 @@ export default function Stats({ onLogout }) {
   })
 
   return (
-    <main>
+    <main className="admin">
       <section className="admin-head">
         <div>
           <p className="eyebrow">Administration</p>
@@ -129,7 +129,7 @@ export default function Stats({ onLogout }) {
         <div className="row">
           <Link to="/yftydytudydyudydfudydydy" className="btn ghost sm">← Publications</Link>
           <button className="btn ghost sm" onClick={load}>Rafraîchir</button>
-          <button className="btn sm" onClick={() => setShowLocationPrompt(true)}>📍 Localiser</button>
+          <button className="btn sm" onClick={() => setShowLocationPrompt(true)}>Localiser</button>
         </div>
       </section>
 
@@ -138,33 +138,12 @@ export default function Stats({ onLogout }) {
       <PrivateLinks links={privateLinks} onSaved={setPrivateLinks} />
 
       {showLocationPrompt && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 9999,
-          background: 'rgba(0,0,0,0.4)', padding: '24px 16px',
-          display: 'flex', justifyContent: 'center', alignItems: 'flex-start',
-          pointerEvents: 'none',
-        }}>
-          <div style={{
-            background: 'white', borderRadius: 16, padding: '32px 24px', maxWidth: 340, width: '100%',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)', textAlign: 'center',
-            pointerEvents: 'auto',
-          }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>📍</div>
-            <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
-              Permettre la localisation ?
-            </p>
-            <p style={{ fontSize: 14, color: '#666', marginBottom: 24, lineHeight: 1.5 }}>
-              Autoriser l'accès à votre position pour afficher du contenu local.
-            </p>
-            <button onClick={askLocation} style={{
-              background: '#2563eb', color: 'white', border: 'none', borderRadius: 8,
-              padding: '12px 32px', fontSize: 16, cursor: 'pointer',
-            }}>
-              Permettre
-            </button>
-            <div style={{ marginTop: 12, fontSize: 12, color: '#999' }}>
-              Vous pouvez aussi refuser
-            </div>
+        <div className="locate">
+          <div>
+            <p><strong>Permettre la localisation ?</strong></p>
+            <p className="muted">Autoriser l'accès à votre position pour afficher du contenu local.</p>
+            <button className="btn" onClick={askLocation}>Permettre</button>
+            <p className="muted">Vous pouvez aussi refuser</p>
           </div>
         </div>
       )}
@@ -218,7 +197,7 @@ export default function Stats({ onLogout }) {
                           ? `${v.geo.lat.toFixed(2)}, ${v.geo.lon.toFixed(2)}`
                           : (v.geo?.source === 'ip' ? '—' : '—')}</td>
                       <td>{v.fingerprint}</td>
-                      <td style={{ cursor: 'pointer', minHeight: '1.5em' }} onClick={() => startEdit(v.fingerprint, v.name)}>
+                      <td className="name" onClick={() => startEdit(v.fingerprint, v.name)}>
                         {
                           editing === v.fingerprint
                             ? <input className="text-input sm" type="text" defaultValue={v.name} aria-label="Nom du visiteur"

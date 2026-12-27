@@ -9,21 +9,21 @@ export default function Images() {
   const t = useText()
   return (
     <main>
-      <h1 className="page-title">{t.sections.images}</h1>
+      <header className="page-head"><h1 className="page-title">{t.sections.images}</h1></header>
       <Loaded items={items && images} error={error} empty={t.empty.images}>
-        <ImageGrid images={images} />
+        <div className="band"><ImageGrid images={images} /></div>
       </Loaded>
     </main>
   )
 }
 
-export function ImageGrid({ images }) {
+export function ImageGrid({ images, mosaic = false }) {
   const t = useText()
   const [open, setOpen] = useState(-1)
   const close = useCallback(() => setOpen(-1), [])
   return (
     <>
-      <div className="image-grid">
+      <div className={`image-grid ${mosaic ? 'mosaic' : ''}`}>
         {images.map((p, i) => (
           <button key={p.token} onClick={() => { setOpen(i); trackVisit(p.token) }}>
             <img src={p.src} alt="" loading="lazy" />

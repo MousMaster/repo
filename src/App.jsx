@@ -9,7 +9,7 @@ import Admin from './pages/Admin.jsx'
 import ConsentBanner from './ConsentBanner.jsx'
 import Footer from './Footer.jsx'
 import { resetConsent } from './consent.js'
-import { useSiteName } from './site.js'
+import { siteNameIn, useSite } from './site.js'
 import { TYPES } from './types.js'
 import { Lang, TEXTS, useLangChoice, useText } from './i18n.js'
 
@@ -26,10 +26,11 @@ export default function App() {
   const isAdmin = path === '/yftydytudydyudydfudydydy' || path.startsWith('/yftydytudydyudydfudydydy/')
   const section = SECTIONS.find(([to]) => to === path)
   const Page = section?.[2]
-  const siteName = useSiteName()
+  const site = useSite()
   const [choice, setLang] = useLangChoice()
-  // L'administration reste en français.
-  const lang = isAdmin ? 'fr' : choice
+  // L'administration reste en français ; ailleurs, la langue imposée par l'administration l'emporte.
+  const lang = isAdmin ? 'fr' : site.langs === 'both' ? choice : site.langs
+  const siteName = siteNameIn(site, lang)
   const t = TEXTS[lang]
   const sections = SECTIONS.map(([to, key]) => [to, t.sections[key]])
 
@@ -45,7 +46,7 @@ export default function App() {
   return (
     <Lang.Provider value={lang}>
     <div className="shell">
-      <Masthead path={path} siteName={siteName} sections={sections} onLang={isAdmin ? null : setLang} />
+      <Masthead path={path} siteName={siteName} sections={sections} onLang={isAdmin || site.langs !== 'both' ? null : setLang} />
       {token ? <Article key={token} token={token} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
       <Footer sections={sections}>
         {isAdmin && <Link to="/yftydytudydyudydfudydydy">Administration</Link>}
@@ -59,12 +60,16 @@ export default function App() {
 
 function Masthead({ path, siteName, sections, onLang }) {
   const t = useText()
+  const { logo, showName } = useSite()
   const other = t === TEXTS.fr ? 'ar' : 'fr'
   const today = new Date()
   return (
     <header className="masthead">
       <div className="mast-top">
-        <Link to="/" className="brand" dir="auto">{siteName}</Link>
+        <Link to="/" className={`brand ${logo && !showName ? 'logo-only' : ''}`}>
+          {logo && <img src={logo} alt={showName ? '' : siteName} />}
+          {(!logo || showName) && <bdi>{siteName}</bdi>}
+        </Link>
         <div className="mast-side">
           {onLang && <button className="lang" lang={other} onClick={() => onLang(other)}>{other === 'ar' ? 'العربية' : 'Français'}</button>}
           <time dateTime={today.toISOString().slice(0, 10)}>

@@ -16,17 +16,21 @@ export default function Search() {
 
   return (
     <main>
-      <h1 className="page-title">{t.sections.search}</h1>
-      <input className="search" type="search" autoFocus dir="auto" value={query} onChange={(e) => setQuery(e.target.value)}
-        placeholder={t.searchHint} aria-label={t.searchLabel} />
-      <p className="muted" role="status">
-        {items && words.length > 0 && t.results(found.length)}
-      </p>
-      {(error || found.length > 0) && (
-        <Loaded items={items} error={error}>
-          <div className="story-grid">{found.map((p) => <Story key={p.token} item={p} />)}</div>
-        </Loaded>
-      )}
+      <header className="page-head">
+        <h1 className="page-title">{t.sections.search}</h1>
+        <input className="search" type="search" autoFocus dir="auto" value={query} onChange={(e) => setQuery(e.target.value)}
+          placeholder={t.searchHint} aria-label={t.searchLabel} />
+      </header>
+      <div className="band">
+        <p className="muted search-status" role="status">
+          {items && words.length > 0 && t.results(found.length)}
+        </p>
+        {(error || found.length > 0) && (
+          <Loaded items={items} error={error}>
+            <div className="story-grid">{found.map((p) => <Story key={p.token} item={p} />)}</div>
+          </Loaded>
+        )}
+      </div>
     </main>
   )
 }

@@ -1,5 +1,5 @@
 import { Link } from './router.jsx'
-import { useSite } from './site.js'
+import { siteNameIn, useSite } from './site.js'
 import { useLang, useText } from './i18n.js'
 
 // Une ligne de contact : adresse e-mail et lien web deviennent cliquables.
@@ -11,15 +11,18 @@ function ContactLine({ line }) {
 
 // Pied de page. Ses textes se règlent dans l'administration ; children : liens propres à la page.
 export default function Footer({ sections, children }) {
-  const { name, about, aboutAr, contact, legal } = useSite()
+  const site = useSite()
+  const { about, aboutAr, contact, legal } = site
   const t = useText()
-  const intro = (useLang() === 'ar' && aboutAr) || about
+  const lang = useLang()
+  const name = siteNameIn(site, lang)
+  const intro = (lang === 'ar' && aboutAr) || about
   const lines = contact.split('\n').map((l) => l.trim()).filter(Boolean)
   return (
     <footer className="site-foot">
       <div className="foot-main">
         <div className="foot-about">
-          <Link to="/" className="foot-brand">{name}</Link>
+          <Link to="/" className="foot-brand"><bdi>{name}</bdi></Link>
           {intro && <p dir="auto">{intro}</p>}
         </div>
         <nav aria-label={t.footer}>

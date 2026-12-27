@@ -6,7 +6,7 @@ Petit site React (Vite) + mini serveur Node (Express) avec 3 dépendances au tot
 - `/articles`, `/entretiens`, `/personnalites` : publications avec texte, selon le type choisi dans l'administration
 - `/images`, `/recherche` : publications sans texte, et recherche
 - `/yftydytudydyudydfudydydy` : administration, envoi (glisser-déposer), renommage, suppression, rédaction, publication / dépublication
-- `/yftydytudydyudydfudydydy`, section « Apparence du site » : nom du site, couleurs, police, arrondis et textes du pied de page, appliqués à tous les visiteurs
+- `/yftydytudydyudydfudydydy`, section « Apparence du site » : nom du site (et nom en arabe), logo, langues proposées (français, arabe ou les deux), couleurs, police, arrondis et textes du pied de page, appliqués à tous les visiteurs
 - `/p/<lien>` : page d'un article
 - Interface en français ou en arabe (bouton en haut du site, textes dans `src/i18n.js`) ; les articles restent dans leur langue
 

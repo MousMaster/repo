@@ -165,8 +165,29 @@ app.get('/theme.css', (req, res) => {
 })
 app.get('/site.js', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache')
-  const { name, about, aboutAr, contact, legal } = currentTheme()
-  res.type('js').send(`window.SITE=${JSON.stringify({ name, about, aboutAr, contact, legal })}`)
+  const { name, nameAr, langs, showName, about, aboutAr, contact, legal } = currentTheme()
+  res.type('js').send(`window.SITE=${JSON.stringify({ name, nameAr, langs, showName, about, aboutAr, contact, legal, logo: logoUrl() })}`)
+})
+// Logo : l'adresse change à chaque envoi, pour ne jamais afficher l'ancien depuis le cache.
+const logoUrl = () => (db.logo ? `/img/logo?v=${path.parse(db.logo.file).name}` : null)
+function setLogo(logo) {
+  if (db.logo) fs.rm(path.join(UPLOADS, db.logo.file), { force: true }, () => {})
+  if (logo) db.logo = logo
+  else delete db.logo
+  save()
+}
+app.get('/img/logo', (req, res) => {
+  if (!db.logo) return res.sendStatus(404)
+  sendImage(res, db.logo, 'public, max-age=86400')
+})
+app.put('/api/logo', requireAdmin, upload.single('logo'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Format non accepté : choisissez une image PNG, JPG, WebP, AVIF ou GIF' })
+  setLogo({ file: req.file.filename, mime: req.file.mimetype })
+  res.json({ logo: logoUrl() })
+})
+app.delete('/api/logo', requireAdmin, (req, res) => {
+  setLogo(null)
+  res.json({ logo: null })
 })
 app.get('/api/theme', requireAdmin, (req, res) => res.json(currentTheme()))
 app.put('/api/theme', requireAdmin, (req, res) => {

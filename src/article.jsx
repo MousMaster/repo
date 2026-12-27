@@ -12,10 +12,12 @@ export const LABELS = {
   fr: {
     locale: 'fr-FR', back: 'Retour à la une', download: 'Télécharger la photo', copy: 'Copier le lien', copied: 'Lien copié',
     read: (n) => `${n} min de lecture`,
+    kinds: { article: 'Article', entretien: 'Entretien', personnalite: 'Personnalité' },
   },
   ar: {
     locale: 'ar-u-nu-latn', back: 'العودة إلى الصفحة الرئيسية', download: 'تنزيل الصورة', copy: 'نسخ الرابط', copied: 'تم نسخ الرابط',
     read: (n) => `مدة القراءة: ${n} د`,
+    kinds: { article: 'مقال', entretien: 'مقابلة', personnalite: 'شخصية' },
   },
 }
 

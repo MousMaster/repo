@@ -44,6 +44,12 @@ export const api = {
   hiddenIps: () => req('GET', '/api/hidden-ips'),
   saveHiddenIps: (ips) => req('PUT', '/api/hidden-ips', { ips }),
   theme: () => req('GET', '/api/theme'),
+  saveLogo: (file) => {
+    const fd = new FormData()
+    fd.append('logo', file)
+    return req('PUT', '/api/logo', fd)
+  },
+  removeLogo: () => req('DELETE', '/api/logo'),
   saveTheme: (theme) => req('PUT', '/api/theme', theme),
 }
 

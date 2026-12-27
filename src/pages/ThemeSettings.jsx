@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { setSite } from '../site.js'
-import { DEFAULT_THEME, FONTS, FOOTER_MAX, NAME_MAX, isReadable, themeVars } from '../theme.js'
+import { setSite, useSite } from '../site.js'
+import { DEFAULT_THEME, FONTS, LANGS, NAME_MAX, TEXT_MAX, isReadable, themeVars } from '../theme.js'
 
 const COLORS = [['accent', 'Couleur d’accent'], ['bg', 'Fond'], ['text', 'Texte']]
 const FOOTER = [
@@ -58,9 +58,20 @@ export default function ThemeSettings({ notify }) {
 
   return (
     <form className="theme-form" onSubmit={save}>
-      <label className="field"><span>Nom du site</span>
-        <input className="title-input" dir="auto" required maxLength={NAME_MAX} value={theme.name} onChange={(e) => set('name', e.target.value)} />
-      </label>
+      <div className="theme-fields">
+        <label className="field"><span>Nom du site</span>
+          <input className="title-input" dir="auto" required maxLength={NAME_MAX} value={theme.name} onChange={(e) => set('name', e.target.value)} />
+        </label>
+        <label className="field"><span>Nom du site en arabe (facultatif)</span>
+          <input className="title-input" dir="auto" maxLength={TEXT_MAX.nameAr} value={theme.nameAr} onChange={(e) => set('nameAr', e.target.value)} />
+        </label>
+        <label className="field"><span>Langues du site</span>
+          <select value={theme.langs} onChange={(e) => set('langs', e.target.value)}>
+            {Object.entries(LANGS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <LogoField notify={notify} showName={theme.showName} onShowName={(v) => set('showName', v)} />
       <div className="theme-fields">
         {COLORS.map(([key, label]) => (
           <label key={key} className="field"><span>{label}</span>
@@ -78,7 +89,7 @@ export default function ThemeSettings({ notify }) {
       </div>
       {FOOTER.map(([key, label, rows, placeholder]) => (
         <label key={key} className="field"><span>{label}</span>
-          <textarea className="text-input" dir="auto" rows={rows} maxLength={FOOTER_MAX[key]} placeholder={placeholder}
+          <textarea className="text-input" dir="auto" rows={rows} maxLength={TEXT_MAX[key]} placeholder={placeholder}
             value={theme[key]} onChange={(e) => set(key, e.target.value)} />
         </label>
       ))}
@@ -90,6 +101,31 @@ export default function ThemeSettings({ notify }) {
         <button type="button" className="btn ghost sm" disabled={busy || same(theme, DEFAULT_THEME)} onClick={() => setTheme(DEFAULT_THEME)}>Réglages d’origine</button>
       </div>
     </form>
+  )
+}
+
+// Logo : enregistré dès l'envoi, indépendamment du bouton « Enregistrer ».
+function LogoField({ notify, showName, onShowName }) {
+  const { logo } = useSite()
+  const input = useRef()
+  const [busy, setBusy] = useState(false)
+
+  async function run(action, done) {
+    setBusy(true)
+    try { setSite(await action()); notify(done) } catch (e) { notify(e.message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="field"><span>Logo (PNG, JPG, WebP, AVIF ou GIF ; fond transparent conseillé)</span>
+      <div className="logo-field">
+        {logo && <img src={logo} alt="Logo actuel" />}
+        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden
+          onChange={(e) => { const file = e.target.files[0]; e.target.value = ''; if (file) run(() => api.saveLogo(file), 'Logo enregistré') }} />
+        <button type="button" className="btn ghost sm" disabled={busy} onClick={() => input.current.click()}>{busy ? 'Envoi…' : logo ? 'Changer le logo' : 'Choisir un logo'}</button>
+        {logo && <button type="button" className="btn ghost sm danger" disabled={busy} onClick={() => run(api.removeLogo, 'Logo retiré')}>Retirer</button>}
+        {logo && <label className="check"><input type="checkbox" checked={showName} onChange={(e) => onShowName(e.target.checked)} /> Afficher le nom à côté du logo</label>}
+      </div>
+    </div>
   )
 }
 

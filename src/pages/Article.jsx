@@ -5,7 +5,7 @@ import { trackVisit, useConsent } from '../consent.js'
 import { getSiteName } from '../site.js'
 import { useText } from '../i18n.js'
 import { ArticleText, LABELS, isArabic } from '../article.jsx'
-import { Meta, Story, usePublications } from '../publications.jsx'
+import { Kicker, Meta, StoryList, usePublications } from '../publications.jsx'
 
 export default function Article({ token }) {
   const [item, setItem] = useState(null)
@@ -50,22 +50,27 @@ if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
   return (
     <main>
       <article className="post" lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-        <header className="post-head">
-          <h1>{item.title}</h1>
-          <Meta item={item} />
+        <header className="hero post-top">
+          <div className="post-head">
+            <Kicker item={item} />
+            <h1>{item.title}</h1>
+            <Meta item={item} />
+          </div>
+          <div className="post-photo"><img src={item.src} alt={item.title} /></div>
         </header>
-        <div className="post-photo"><img src={item.src} alt={item.title} /></div>
-        {item.text && <div className="post-text"><ArticleText text={item.text} /></div>}
-        <footer className="post-foot">
-          <Link to="/" className="btn ghost sm">{t.back}</Link>
-          {navigator.clipboard && <button className="btn ghost sm" onClick={copy}>{copied ? t.copied : t.copy}</button>}
-          <a href={item.src} download className="btn ghost sm">{t.download}</a>
-        </footer>
+        <div className="post-body">
+          {item.text && <div className="post-text"><ArticleText text={item.text} /></div>}
+          <footer className="post-foot">
+            {navigator.clipboard && <button onClick={copy}>{copied ? t.copied : t.copy}</button>}
+            <a href={item.src} download>{t.download}</a>
+            <Link to="/">{t.back}</Link>
+          </footer>
+        </div>
       </article>
       {more.length > 0 && (
-        <section>
+        <section className="band ink">
           <div className="section-head"><h2 className="section-title">{ui.readAlso}</h2></div>
-          <div className="story-grid">{more.map((p) => <Story key={p.token} item={p} />)}</div>
+          <StoryList items={more} />
         </section>
       )}
     </main>
