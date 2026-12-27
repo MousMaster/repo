@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, shareUrl } from '../api.js'
+import { api, privateUrl, shareUrl } from '../api.js'
 import { Link } from '../router.jsx'
 import { trackVisit, useConsent } from '../consent.js'
 import { getSiteName } from '../site.js'
@@ -7,7 +7,7 @@ import { useText } from '../i18n.js'
 import { ArticleText, LABELS, isArabic } from '../article.jsx'
 import { Kicker, Meta, StoryList, usePublications } from '../publications.jsx'
 
-export default function Article({ token }) {
+export default function Article({ token, isPrivate = false }) {
   const [item, setItem] = useState(null)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
@@ -18,7 +18,8 @@ export default function Article({ token }) {
 
   useEffect(() => {
     let current = true
-    api.shared(token)
+    const request = isPrivate ? api.privateShared(token) : api.shared(token)
+    request
       .then((p) => { if (current) { setItem(p); document.title = `${p.title} — ${getSiteName()}` } })
       .catch((e) => { if (current) { setError(e.message); document.title = `${ui.gone} — ${getSiteName()}` } })
     return () => { current = false }
@@ -26,7 +27,7 @@ export default function Article({ token }) {
 
   // Une visite par article affiché, uniquement après accord.
   useEffect(() => {
-if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
+if (!['yes', 'no', null].includes(consent) || isPrivate || !item || tracked.current) return
     tracked.current = true
     trackVisit(token)
   }, [consent, item, token])
@@ -45,7 +46,7 @@ if (!['yes', 'no', null].includes(consent) || !item || tracked.current) return
   const lang = isArabic(item.title, item.text) ? 'ar' : 'fr'
   const t = LABELS[lang]
   const more = articles.filter((p) => p.token !== token).slice(0, 3)
-  const copy = () => navigator.clipboard?.writeText(shareUrl(token)).then(() => setCopied(true), () => {})
+  const copy = () => navigator.clipboard?.writeText((isPrivate ? privateUrl : shareUrl)(token)).then(() => setCopied(true), () => {})
 
   return (
     <main>

@@ -340,31 +340,26 @@ app.put('/api/location-prompts', requireAdmin, (req, res) => {
 
 // ---------- liens prives ----------
 // privateToken : token unique et aleatoire pour les liens prives (non affiches sur le site).
-const PRIVATE_PREFIX = 'pb'
+const byPrivateToken = (t) => db.photos.find((p) => p.privateToken && p.privateToken === t)
 const privateView = (p) => ({
   token: p.privateToken,
   title: p.title,
   text: p.text || '',
   type: p.type || DEFAULT_TYPE,
-  publishedAt: p.date ?? p.sharedAt,
+  publishedAt: p.date ?? p.sharedAt ?? p.createdAt,
   src: `/img/pr/${p.privateToken}`,
 })
 
 app.get('/api/private-links', requireAdmin, (req, res) => {
-  res.json(db.photos.filter((p) => p.privateToken).map((p) => ({
-    ...privateView(p),
-    id: p.id,
-    title: p.title,
-  })))
+  res.json(db.photos.filter((p) => p.privateToken).map((p) => ({ ...privateView(p), id: p.id })))
 })
 
 // Gere un nouveau lien prive pour une photo.
-app.post('/api/private-links', requireAdmin, (req, res) => {
+app.post('/api/private-links/:id', requireAdmin, (req, res) => {
   const p = find(req.params.id)
   if (!p) return res.status(404).json({ error: 'Introuvable' })
-  p.privateToken = token(20)
-  save()
-  res.json(privateView(p))
+  if (!p.privateToken) { p.privateToken = token(20); save() }
+  res.json({ ...privateView(p), id: p.id })
 })
 
 // Revoque un lien prive.
@@ -386,23 +381,12 @@ app.get('/api/s/:token', (req, res) => {
   res.json(publicView(p))
 })
 
-app.get('/pb/:token', (req, res) => {
-  const p = db.photos.find((p) => p.privateToken === req.params.token)
-  if (!p) return res.status(404).send('Page introuvable')
-  const title = esc(p.title || 'Photo')
-  const img = `${req.get('x-forwarded-proto') || 'https'}://${req.get('x-forwarded-host') || req.get('host')}/img/pr/${p.privateToken}`
-  const tags = `
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="${title}">
-  <meta property="og:image" content="${img}">
-  <meta name="twitter:card" content="summary_large_image">
-</head>`
-  const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
-  const pageHtml = template
-    .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
-    .replace(/\s*<meta name="description"[^>]*>/, '')
-    .replace('</head>', () => tags)
-  res.send(pageHtml)
+// Contenu d'un lien privé : accessible à qui possède le lien, même si la publication n'est pas sur le site.
+app.get('/api/pb/:token', (req, res) => {
+  const p = byPrivateToken(req.params.token)
+  if (!p) return res.status(404).json({ error: 'Ce lien n’existe pas ou a été révoqué' })
+  res.setHeader('Cache-Control', 'no-store')
+  res.json(privateView(p))
 })
 
 // ---------- fichiers image ----------
@@ -420,7 +404,7 @@ app.get('/img/s/:token', (req, res) => {
 
 // Image d'un lien prive.
 app.get('/img/pr/:token', (req, res) => {
-  const p = db.photos.find((p) => p.privateToken === req.params.token)
+  const p = byPrivateToken(req.params.token)
   if (!p) return res.sendStatus(404)
   sendImage(res, p, 'private, max-age=3600')
 })
@@ -466,6 +450,27 @@ if (PROD) {
     <meta name="twitter:image" content="${img}">
   </head>`
     // Fonctions de remplacement : un « $ » dans le titre ne doit pas être interprété.
+    res.send(pageHtml()
+      .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+      .replace(/\s*<meta name="description"[^>]*>/, '')
+      .replace('</head>', () => tags))
+  })
+
+  // Lien privé : même aperçu, mais jamais indexé par les moteurs de recherche.
+  app.get('/pb/:token', (req, res, next) => {
+    const p = byPrivateToken(req.params.token)
+    if (!p) return next()
+    const proto = (req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim()
+    const base = `${proto}://${req.get('x-forwarded-host') || req.get('host')}`
+    const title = esc(p.title || 'Photo')
+    const tags = `
+    <meta name="robots" content="noindex, nofollow">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="${title}">
+    <meta property="og:image" content="${base}/img/pr/${p.privateToken}">
+    <meta name="twitter:card" content="summary_large_image">
+  </head>`
+    res.setHeader('Cache-Control', 'no-store')
     res.send(pageHtml()
       .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
       .replace(/\s*<meta name="description"[^>]*>/, '')

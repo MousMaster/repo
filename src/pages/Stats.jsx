@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api.js'
+import { api, privateUrl } from '../api.js'
 import { Link } from '../router.jsx'
 import { fold } from './Search.jsx'
 
@@ -9,6 +9,7 @@ const countryName = (code) => { try { return code ? countryNames.of(code) : '—
 // Page dédiée aux statistiques de visite (route /yftydytudydyudydfudydydy/stats).
 export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
+  const [photos, setPhotos] = useState([])
   const [titles, setTitles] = useState({})
   const [hiddenIps, setHiddenIps] = useState([])
   const [fingerprintNames, setFingerprintNames] = useState({})
@@ -26,6 +27,7 @@ export default function Stats({ onLogout }) {
       .then(([visits, photos, ips, prompts, links]) => {
         setHiddenIps(ips)
         setVisitors(visits)
+        setPhotos(photos)
         setTitles(Object.fromEntries(photos.filter((p) => p.shareToken).map((p) => [p.shareToken, p.title || 'Sans titre'])))
         setLocationPrompts(prompts)
         setPrivateLinks(links)
@@ -135,7 +137,7 @@ export default function Stats({ onLogout }) {
 
       <HiddenIps ips={hiddenIps} onSaved={setHiddenIps} />
       <LocationPrompts prompts={locationPrompts} onSaved={setLocationPrompts} />
-      <PrivateLinks links={privateLinks} onSaved={setPrivateLinks} />
+      <PrivateLinks links={privateLinks} photos={photos} onSaved={setPrivateLinks} />
 
       {showLocationPrompt && (
         <div className="locate">
@@ -286,6 +288,61 @@ function LocationPrompts({ prompts, onSaved }) {
           <button className="btn sm" disabled={busy || draft === null || draft === current}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
           <button type="button" className="btn ghost sm" disabled={busy || draft === null} onClick={() => { setDraft(null); setError('') }}>Annuler</button>
         </div>
+      </form>
+    </details>
+  )
+}
+
+// Liens privés : donnent accès à une publication sans l'afficher sur le site.
+function PrivateLinks({ links, photos, onSaved }) {
+  const [id, setId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState('')
+  const available = photos.filter((p) => !links.some((l) => l.id === p.id))
+
+  async function run(action) {
+    setBusy(true); setError('')
+    try { onSaved(await action()) } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+  function create(e) {
+    e.preventDefault()
+    run(async () => {
+      const link = await api.createPrivateLink(id)
+      setId('')
+      return [...links, link]
+    })
+  }
+  function revoke(link) {
+    if (!confirm(`Révoquer le lien privé de « ${link.title || 'Sans titre'} » ? Il cessera de fonctionner.`)) return
+    run(async () => {
+      await api.revokePrivateLink(link.id)
+      return links.filter((l) => l.id !== link.id)
+    })
+  }
+  const copy = (link) => navigator.clipboard?.writeText(privateUrl(link.token)).then(() => setCopied(link.id), () => setError('Copie impossible'))
+
+  return (
+    <details className="theme-panel">
+      <summary>Liens privés <span className="muted">{links.length || 'Aucun'}</span></summary>
+      <form className="theme-form" onSubmit={create}>
+        {links.map((l) => (
+          <div key={l.id} className="field"><span dir="auto">{l.title || 'Sans titre'}</span>
+            <div className="link-row">
+              <input readOnly dir="ltr" value={privateUrl(l.token)} aria-label={`Lien privé de « ${l.title || 'Sans titre'} »`} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn sm" onClick={() => copy(l)}>{copied === l.id ? 'Copié' : 'Copier'}</button>
+              <button type="button" className="btn ghost sm danger" disabled={busy} onClick={() => revoke(l)}>Révoquer</button>
+            </div>
+          </div>
+        ))}
+        <label className="field"><span>Publication à partager. Toute personne ayant le lien peut la voir, même si elle n’est pas sur le site.</span>
+          <select className="text-input" value={id} onChange={(e) => setId(e.target.value)}>
+            <option value="">Choisir une publication</option>
+            {available.map((p) => <option key={p.id} value={p.id}>{p.title || 'Sans titre'}{p.shareToken ? '' : ' (privée)'}</option>)}
+          </select>
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row"><button className="btn sm" disabled={busy || !id}>Créer le lien</button></div>
       </form>
     </details>
   )

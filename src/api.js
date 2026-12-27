@@ -29,6 +29,7 @@ export const api = {
   share: (id) => req('POST', `/api/photos/${id}/share`),
   unshare: (id) => req('DELETE', `/api/photos/${id}/share`),
   publicPhotos: () => req('GET', '/api/public'),
+  privateShared: (token) => req('GET', `/api/pb/${token}`),
   shared: (token) => req('GET', `/api/s/${token}`),
   // Only ever called once the visitor has accepted; consent is also re-checked server-side.
   trackPhoto: (photoToken) => req('POST', '/api/track', { photoToken, consent: true }),
@@ -53,4 +54,5 @@ export const api = {
   saveTheme: (theme) => req('PUT', '/api/theme', theme),
 }
 
+export const privateUrl = (token) => `${location.origin}/pb/${token}`
 export const shareUrl = (token) => `${location.origin}/p/${token}`

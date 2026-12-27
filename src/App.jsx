@@ -22,7 +22,7 @@ const SECTIONS = [
 
 export default function App() {
   const path = usePath().replace(/(.)\/+$/, '$1')
-  const token = path.match(/^\/p\/([\w-]+)$/)?.[1]
+  const [, kind, token] = path.match(/^\/(p|pb)\/([\w-]+)$/) || []
   const isAdmin = path === '/yftydytudydyudydfudydydy' || path.startsWith('/yftydytudydyudydfudydydy/')
   const section = SECTIONS.find(([to]) => to === path)
   const Page = section?.[2]
@@ -47,7 +47,7 @@ export default function App() {
     <Lang.Provider value={lang}>
     <div className="shell">
       <Masthead path={path} siteName={siteName} sections={sections} onLang={isAdmin || site.langs !== 'both' ? null : setLang} />
-      {token ? <Article key={token} token={token} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
+      {token ? <Article key={token} token={token} isPrivate={kind === 'pb'} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
       <Footer sections={sections}>
         {isAdmin && <Link to="/yftydytudydyudydfudydydy">Administration</Link>}
         {!isAdmin && <button lang="fr" dir="ltr" onClick={resetConsent}>Statistiques de visite : modifier mon choix</button>}
