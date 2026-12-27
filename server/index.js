@@ -233,15 +233,15 @@ function getLocation(req) {
 }
 
 app.post('/api/track', (req, res) => {
-  const { photoToken, consent } = req.body || {}
+  const { photoToken, consent, geo, ipGeo } = req.body || {}
   if (!photoToken) return res.status(400).json({ error: 'Missing photo token' })
-
-  // Consent gate: never store anything unless the visitor explicitly agreed.
 
   const entry = {
     photoToken,
     ip: getClientIP(req),
+    fingerprint: req.body?.fingerprint || null,
     ...getLocation(req),
+    geo: geo || (ipGeo ? { lat: ipGeo.lat, lon: ipGeo.lon, source: 'ip' } : null),
     timestamp: new Date().toISOString(),
   }
   visitors.push(entry)
@@ -251,6 +251,25 @@ app.post('/api/track', (req, res) => {
 
 app.get('/api/visitors', requireAdmin, (req, res) => {
   res.json([...visitors].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)))
+})
+
+// Geo IP : service de géolocalisation IP.
+const GEO_IP_API = 'https://ipapi.co/json/'
+let _ipGeoCache = null
+let _ipGeoTime = 0
+
+app.get('/api/ipgeo', (req, res) => {
+  const now = Date.now()
+  if (_ipGeoCache && now - _ipGeoTime < 60 * 1000) {
+    res.json(_ipGeoCache)
+    return
+  }
+  fetch(GEO_IP_API).then((r) => r.json()).then((data) => {
+    if (data.error) return
+    _ipGeoCache = { lat: data.latitude, lon: data.longitude, ip: data.ip }
+    _ipGeoTime = now
+    res.json(_ipGeoCache)
+  }).catch(() => res.json({}))
 })
 
 // Adresses masquées dans le tableau des visites. Leurs visites restent enregistrées.

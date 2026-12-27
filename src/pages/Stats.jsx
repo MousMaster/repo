@@ -43,6 +43,8 @@ export default function Stats({ onLogout }) {
       title: titles[v.photoToken] || 'Article dépublié ou supprimé',
       country: countryName(v.country),
       city: v.city || '—',
+      geo: v.geo || (v.lat && v.lon ? { lat: v.lat, lon: v.lon, source: 'ip' } : null),
+      fingerprint: v.fingerprint || '—',
       date: at.toLocaleDateString('fr-FR'),
       time: at.toLocaleTimeString('fr-FR'),
     }
@@ -52,7 +54,7 @@ export default function Stats({ onLogout }) {
   const words = fold(query).split(/\s+/).filter(Boolean)
   const found = rows.filter((v) => {
     if (token && v.photoToken !== token) return false
-    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.country} ${v.city} ${v.date} ${v.time}`)
+    const s = fold(`${v.title} ${v.photoToken} ${v.ip} ${v.country} ${v.city} ${v.fingerprint} ${v.date} ${v.time}`)
     return words.every((w) => s.includes(w))
   })
 
@@ -102,6 +104,8 @@ export default function Stats({ onLogout }) {
                     <th>Adresse IP</th>
                     <th>Pays</th>
                     <th>Ville</th>
+                    <th>Geo</th>
+                    <th>Fingerprint</th>
                     <th>Date</th>
                     <th>Heure</th>
                   </tr>
@@ -114,6 +118,10 @@ export default function Stats({ onLogout }) {
                       <td>{v.ip}</td>
                       <td>{v.country}</td>
                       <td>{v.city}</td>
+                      <td>{v.geo?.lat && v.geo?.lon
+                          ? `${v.geo.lat.toFixed(2)}, ${v.geo.lon.toFixed(2)}`
+                          : (v.geo?.source === 'ip' ? '—' : '—')}</td>
+                      <td>{v.fingerprint}</td>
                       <td>{v.date}</td>
                       <td>{v.time}</td>
                     </tr>

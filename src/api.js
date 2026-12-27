@@ -32,6 +32,7 @@ export const api = {
   shared: (token) => req('GET', `/api/s/${token}`),
   // Only ever called once the visitor has accepted; consent is also re-checked server-side.
   trackPhoto: (photoToken) => req('POST', '/api/track', { photoToken, consent: true }),
+  trackPhotoWithGeo: (data) => req('POST', '/api/track', data),
   visitors: () => req('GET', '/api/visitors'),
   hiddenIps: () => req('GET', '/api/hidden-ips'),
   saveHiddenIps: (ips) => req('PUT', '/api/hidden-ips', { ips }),
