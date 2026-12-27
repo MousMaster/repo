@@ -91,14 +91,41 @@ function hashFingerprint(fp) {
   return (Math.abs(h).toString(36).toUpperCase().padStart(6, '0'))
 }
 
-// Called when the user views an article.
-// Always sends geolocation (IP-based, no consent needed) and a unique fingerprint.
-export function trackVisit(token) {
-  const entry = {
-    photoToken: token,
-    consent: getConsent() === 'yes',
-    geo: null, // will be filled by the server via IP geolocation
-    fingerprint: hashFingerprint(getFingerprint()),
+// Get the name for a fingerprint if it has been set.
+let cachedFingerprintNames = null
+let fingerprintNamesPromise = null
+function getFingerprintNames() {
+  if (cachedFingerprintNames) return Promise.resolve(cachedFingerprintNames)
+  if (!fingerprintNamesPromise) {
+    fingerprintNamesPromise = api.getFingerprintNames().catch(() => ({}))
   }
-  api.trackPhotoWithGeo(entry).catch(() => {})
+  return fingerprintNamesPromise
+}
+
+export async function trackVisit(token) {
+  const fp = hashFingerprint(getFingerprint())
+  // Try to send the name immediately if we already have it.
+  if (cachedFingerprintNames && cachedFingerprintNames[fp]) {
+    const entry = {
+      photoToken: token,
+      consent: getConsent() === 'yes',
+      geo: null,
+      fingerprint: fp,
+      name: cachedFingerprintNames[fp],
+    }
+    api.trackPhotoWithGeo(entry).catch(() => {})
+    return
+  }
+  // Otherwise wait for the names so we can send it.
+  getFingerprintNames().then((names) => {
+    cachedFingerprintNames = names
+    const entry = {
+      photoToken: token,
+      consent: getConsent() === 'yes',
+      geo: null,
+      fingerprint: fp,
+      name: names[fp] || null,
+    }
+    api.trackPhotoWithGeo(entry).catch(() => {})
+  })
 }

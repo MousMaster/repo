@@ -11,9 +11,12 @@ export default function Stats({ onLogout }) {
   const [visitors, setVisitors] = useState([])
   const [titles, setTitles] = useState({})
   const [hiddenIps, setHiddenIps] = useState([])
+  const [fingerprintNames, setFingerprintNames] = useState({})
   const [query, setQuery] = useState('')
   const [token, setToken] = useState('')
   const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState(null) // fingerprint being edited
+  const [draftName, setDraftName] = useState('')
 
   const load = () => {
     Promise.all([api.visitors(), api.photos(), api.hiddenIps()])
@@ -26,12 +29,29 @@ export default function Stats({ onLogout }) {
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [])
+  const loadFingerprintNames = () => api.getFingerprintNames().then(setFingerprintNames).catch(() => setFingerprintNames({}))
+
+  useEffect(() => { load(); loadFingerprintNames() }, [])
   // Rafraîchit automatiquement toutes les 30 secondes.
   useEffect(() => {
     const id = setInterval(load, 30000)
     return () => clearInterval(id)
   }, [])
+
+  // Sauvegarde le nom pour un fingerprint.
+  async function saveName(fingerprint) {
+    const name = draftName.trim() || null
+    await api.saveFingerprintNames({ ...fingerprintNames, [fingerprint]: name })
+    setFingerprintNames({ ...fingerprintNames, [fingerprint]: name })
+    setEditing(null)
+    setDraftName('')
+  }
+
+  // Click to start editing the fingerprint name.
+  function startEdit(fingerprint, currentName) {
+    setEditing(fingerprint)
+    setDraftName(currentName || '')
+  }
 
   const shown = visitors.filter((v) => !hiddenIps.includes(v.ip?.toLowerCase()))
   const hiddenCount = visitors.length - shown.length
@@ -45,6 +65,7 @@ export default function Stats({ onLogout }) {
       city: v.city || '—',
       geo: v.geo || (v.lat && v.lon ? { lat: v.lat, lon: v.lon, source: 'ip' } : null),
       fingerprint: v.fingerprint || '—',
+      name: (v.name && v.name.trim()) ? v.name.trim() : (fingerprintNames[v.fingerprint] || '—'),
       date: at.toLocaleDateString('fr-FR'),
       time: at.toLocaleTimeString('fr-FR'),
     }
@@ -106,6 +127,7 @@ export default function Stats({ onLogout }) {
                     <th>Ville</th>
                     <th>Geo</th>
                     <th>Fingerprint</th>
+                    <th>Nom</th>
                     <th>Date</th>
                     <th>Heure</th>
                   </tr>
@@ -122,6 +144,16 @@ export default function Stats({ onLogout }) {
                           ? `${v.geo.lat.toFixed(2)}, ${v.geo.lon.toFixed(2)}`
                           : (v.geo?.source === 'ip' ? '—' : '—')}</td>
                       <td>{v.fingerprint}</td>
+                      <td style={{ cursor: 'pointer', minHeight: '1.5em' }} onClick={() => startEdit(v.fingerprint, v.name)}>
+                        {
+                          editing === v.fingerprint
+                            ? <input className="text-input sm" type="text" defaultValue={v.name} aria-label="Nom du visiteur"
+                              onChange={(e) => setDraftName(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') saveName(v.fingerprint); else if (e.key === 'Escape') setEditing(null) }}
+                              onBlur={() => saveName(v.fingerprint)} autoFocus />
+                            : v.name
+                        }
+                      </td>
                       <td>{v.date}</td>
                       <td>{v.time}</td>
                     </tr>

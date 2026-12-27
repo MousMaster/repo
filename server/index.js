@@ -233,13 +233,14 @@ function getLocation(req) {
 }
 
 app.post('/api/track', (req, res) => {
-  const { photoToken, consent, geo, ipGeo } = req.body || {}
+  const { photoToken, consent, geo, ipGeo, name } = req.body || {}
   if (!photoToken) return res.status(400).json({ error: 'Missing photo token' })
 
   const entry = {
     photoToken,
     ip: getClientIP(req),
     fingerprint: req.body?.fingerprint || null,
+    name, // admin-assigned name (optional)
     ...getLocation(req),
     geo: geo || (ipGeo ? { lat: ipGeo.lat, lon: ipGeo.lon, source: 'ip' } : null),
     timestamp: new Date().toISOString(),
@@ -283,6 +284,22 @@ app.put('/api/hidden-ips', requireAdmin, (req, res) => {
   db.hiddenIps = ips
   save()
   res.json(ips)
+})
+
+// Noms attribués aux fingerprints par l'administrateur.
+// stocké dans db.fingerprintNames = { "ABC123": "Jean Dupont" }
+const defaultFingerprintNames = {}
+if (!db.fingerprintNames) db.fingerprintNames = defaultFingerprintNames
+
+app.get('/api/fingerprint-names', requireAdmin, (req, res) => res.json(db.fingerprintNames))
+app.put('/api/fingerprint-names', requireAdmin, (req, res) => {
+  const input = req.body?.names
+  if (!input || typeof input !== 'object') return res.status(400).json({ error: 'Format invalide' })
+  db.fingerprintNames = Object.fromEntries(
+    Object.entries(input).map(([k, v]) => [k, String(v).trim().slice(0, 60) || null]),
+  )
+  save()
+  res.json(db.fingerprintNames)
 })
 
 // ---------- public ----------

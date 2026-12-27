@@ -33,6 +33,8 @@ export const api = {
   // Only ever called once the visitor has accepted; consent is also re-checked server-side.
   trackPhoto: (photoToken) => req('POST', '/api/track', { photoToken, consent: true }),
   trackPhotoWithGeo: (data) => req('POST', '/api/track', data),
+  getFingerprintNames: () => req('GET', '/api/fingerprint-names'),
+  saveFingerprintNames: (names) => req('PUT', '/api/fingerprint-names', { names }),
   visitors: () => req('GET', '/api/visitors'),
   hiddenIps: () => req('GET', '/api/hidden-ips'),
   saveHiddenIps: (ips) => req('PUT', '/api/hidden-ips', { ips }),
