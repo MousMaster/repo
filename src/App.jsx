@@ -8,7 +8,6 @@ import Article from './pages/Article.jsx'
 import Admin from './pages/Admin.jsx'
 import ConsentBanner from './ConsentBanner.jsx'
 import Footer from './Footer.jsx'
-import { resetConsent } from './consent.js'
 import { siteNameIn, useSite } from './site.js'
 import { TYPES } from './types.js'
 import { Lang, TEXTS, useLangChoice, useText } from './i18n.js'
@@ -50,7 +49,7 @@ export default function App() {
       {token ? <Article key={token} token={token} isPrivate={kind === 'pb'} /> : isAdmin ? <Admin /> : Page ? <Page /> : <NotFound />}
       <Footer sections={sections}>
         {isAdmin && <Link to="/yftydytudydyudydfudydydy">Administration</Link>}
-        {!isAdmin && <button lang="fr" dir="ltr" onClick={resetConsent}>Statistiques de visite : modifier mon choix</button>}
+
       </Footer>
       {!isAdmin && <ConsentBanner />}
     </div>
