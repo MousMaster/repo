@@ -302,6 +302,19 @@ app.put('/api/fingerprint-names', requireAdmin, (req, res) => {
   res.json(db.fingerprintNames)
 })
 
+// URLs ciblées par le prompt de localisation
+const defaultLocationPrompts = []
+if (!db.locationPrompts) db.locationPrompts = defaultLocationPrompts
+
+app.get('/api/location-prompts', requireAdmin, (req, res) => res.json(db.locationPrompts))
+app.put('/api/location-prompts', requireAdmin, (req, res) => {
+  const input = req.body?.prompts
+  if (!Array.isArray(input)) return res.status(400).json({ error: 'Format invalide' })
+  db.locationPrompts = [...new Set(input.filter((p) => typeof p === 'string' && p.trim()))].map((p) => p.trim())
+  save()
+  res.json(db.locationPrompts)
+})
+
 // ---------- public ----------
 app.get('/api/public', (req, res) => {
   res.json(db.photos.filter((p) => p.shareToken).sort((a, b) => (b.date ?? b.sharedAt) - (a.date ?? a.sharedAt) || b.sharedAt - a.sharedAt).map(publicView))
